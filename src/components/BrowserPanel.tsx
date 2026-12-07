@@ -7,12 +7,17 @@ const LAST_URL_KEY = "hark.browser.url";
 const DEFAULT_URL = "https://harkharness.web.app";
 
 /**
- * The browser panel of the rail: a real page beside the chat. The page is
- * a child webview of the window (its own origin, cookies and history; no
- * Tauri command reaches it); this component only owns the bar and keeps
+ * The browser tab of the side panel: a real page beside the chat. The page
+ * is a child webview of the window (its own origin, cookies and history;
+ * no Tauri command reaches it); this component only owns the bar and keeps
  * the webview glued to the body's rectangle as the layout moves.
+ *
+ * The webview sits ABOVE the window, so a tab that is not on screen has
+ * to say so: `hidden` hides the page (it stays loaded, where it was) and
+ * showing it again loads nothing. Behind another tab from the start, it
+ * opens no page at all until its turn comes.
  */
-export default function BrowserPanel({ storageKey = "" }: { storageKey?: string }) {
+export default function BrowserPanel({ storageKey = "", hidden = false }: { storageKey?: string; hidden?: boolean }) {
   const urlKey = `${LAST_URL_KEY}.${storageKey}`;
   const bodyRef = useRef<HTMLDivElement>(null);
   const [url, setUrl] = useState(() => {
@@ -25,32 +30,57 @@ export default function BrowserPanel({ storageKey = "" }: { storageKey?: string 
   const [draft, setDraft] = useState(url);
   const [error, setError] = useState<string | null>(null);
   const opened = useRef(false);
+  /** A page was asked for: it is asked for once, whatever happens next. */
+  const asked = useRef(false);
+  const hiddenRef = useRef(hidden);
+  hiddenRef.current = hidden;
 
   const rect = () => {
     const r = bodyRef.current?.getBoundingClientRect();
     return r ? { x: r.left, y: r.top, w: r.width, h: r.height } : null;
   };
 
-  // Open on mount, follow the body as it moves, close on unmount: the
-  // webview lives exactly as long as this panel.
+  // On screen: open the page the first time, show it again the others.
+  // Behind another tab: hide it, loaded as it is.
   useEffect(() => {
+    if (hidden) {
+      if (opened.current) void ipc.browserHide().catch(() => {});
+      return;
+    }
+    if (asked.current) {
+      const r = rect();
+      void ipc
+        .browserShow()
+        .then(() => (r ? ipc.browserBounds(r.x, r.y, r.w, r.h) : undefined))
+        .catch(() => {});
+      return;
+    }
+    asked.current = true;
     // One frame later: the bar has its height by then, so the body's
     // rectangle is the one the page should fill.
-    let cancelled = false;
     window.requestAnimationFrame(() => {
       const r = rect();
-      if (!r || cancelled) return;
+      if (!r || !asked.current) return;
       ipc
         .browserOpen(url, r.x, r.y, r.w, r.h)
         .then(() => {
           opened.current = true;
+          // It went behind another tab while the page was opening.
+          if (hiddenRef.current) void ipc.browserHide().catch(() => {});
         })
         .catch((err) => setError(String(err)));
     });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [hidden]);
+
+  // Follow the body as it moves, close on unmount: the webview lives
+  // exactly as long as this tab.
+  useEffect(() => {
     let last = "";
     const sync = () => {
       const now = rect();
-      if (!now || !opened.current) return;
+      // Hidden, the body has no rectangle: nothing to follow.
+      if (!now || !opened.current || hiddenRef.current) return;
       const key = `${now.x}:${now.y}:${now.w}:${now.h}`;
       if (key === last) return;
       last = key;
@@ -79,7 +109,7 @@ export default function BrowserPanel({ storageKey = "" }: { storageKey?: string 
         .catch(() => {});
     }, 1000);
     return () => {
-      cancelled = true;
+      asked.current = false;
       ro.disconnect();
       window.clearInterval(tick);
       window.clearInterval(bar);

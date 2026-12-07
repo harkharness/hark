@@ -4939,10 +4939,19 @@ fn browser_url_now(app: AppHandle) -> Result<Option<String>, String> {
     Ok(app.get_webview(BROWSER_LABEL).and_then(|wv| wv.url().ok()).map(|u| u.to_string()))
 }
 
+/// The page's tab went behind another: the webview sits above the
+/// window, so it is hidden, still loaded.
 #[tauri::command]
 fn browser_hide(app: AppHandle) -> Result<(), String> {
     let Some(wv) = app.get_webview(BROWSER_LABEL) else { return Ok(()) };
     wv.hide().map_err(|e| e.to_string())
+}
+
+/// The page's tab is on screen again: the same page, as it was.
+#[tauri::command]
+fn browser_show(app: AppHandle) -> Result<(), String> {
+    let Some(wv) = app.get_webview(BROWSER_LABEL) else { return Ok(()) };
+    wv.show().map_err(|e| e.to_string())
 }
 
 #[tauri::command]
@@ -7083,6 +7092,7 @@ pub fn run() {
             browser_history,
             browser_url_now,
             browser_hide,
+            browser_show,
             browser_close,
             repo_diff,
             crossref_context,

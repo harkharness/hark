@@ -35,6 +35,10 @@ export const browserNavigate = (url: string) => invoke("browser_navigate", { url
 export const browserHistory = (action: "back" | "forward" | "reload") => invoke("browser_history", { action });
 export const browserUrlNow = () => invoke<string | null>("browser_url_now");
 export const browserClose = () => invoke("browser_close");
+/** Hide the page without unloading it (its tab is behind another), and
+ *  bring it back as it was. */
+export const browserHide = () => invoke("browser_hide");
+export const browserShow = () => invoke("browser_show");
 export const repoStates = (paths: string[]) =>
   invoke<Record<string, RepoState>>("repo_states", { paths });
 
