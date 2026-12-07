@@ -37,6 +37,7 @@ pub mod persona;
 pub mod prodgate;
 pub mod reply;
 pub mod prompt;
+pub mod recipes;
 pub mod recorded;
 pub mod redact;
 pub mod registry;

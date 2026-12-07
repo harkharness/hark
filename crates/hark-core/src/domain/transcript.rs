@@ -31,8 +31,9 @@ pub struct Entry {
 /// Notes the apps that drive a session append to a person's message, by
 /// tag: a hint about the widgets on screen, a reminder, what the editor
 /// has open or selected. Named one by one: any other markup in a message
-/// is the person's own.
-const APP_NOTES: [&str; 4] = ["widget_context_hint", "system-reminder", "ide_selection", "ide_opened_file"];
+/// is the person's own. Hark's own note is the script of a recipe
+/// (`domain::recipes`), which travels before the words that called it.
+const APP_NOTES: [&str; 5] = ["widget_context_hint", "system-reminder", "ide_selection", "ide_opened_file", super::recipes::TAG];
 
 /// What a person typed, out of a user message as the session file holds
 /// it: the text without the notes an app appended for the model. None

@@ -1315,7 +1315,9 @@ fn start_worker_titled(
     if let Some(note) = backend.spawn_note(&spec) {
         emit_event(app, serde_json::json!({ "kind": "status", "task_id": task_id, "text": note }));
     }
-    let wired = SessionSpec { directives, ..spec.clone() };
+    // The agent gets a recipe's script with the words that called it;
+    // everything that keeps `spec` keeps what was typed.
+    let wired = SessionSpec { directives, instruction: as_delivered(&spec.instruction), ..spec.clone() };
     let (session, rx) = backend.spawn(&wired)?;
     diag(
         app,
@@ -2165,7 +2167,7 @@ fn deliver(
         if let Some(rec) = &handle.recorder {
             rec.user(&msg.text);
         }
-        handle.session.send_text(&msg.text, &msg.images).map_err(|e| e.to_string())?;
+        handle.session.send_text(&as_delivered(&msg.text), &msg.images).map_err(|e| e.to_string())?;
         return Ok(next);
     }
 
@@ -2349,6 +2351,41 @@ fn ui(pt: &str, en: &str) -> String {
 
 fn artifacts_root(config: &Config) -> std::path::PathBuf {
     config.data_dir().join("artifacts")
+}
+
+/// Hark's recipes and the person's (`<data dir>/recipes/*.md`), as one
+/// list by command. Read from the disk each time: a file saved a second
+/// ago is a command now.
+fn recipes_for(config: &Config) -> (Vec<hark_core::domain::recipes::Recipe>, Vec<(String, String)>) {
+    use hark_core::domain::{lang::Lang, recipes};
+    let (mine, errors) = hark_core::adapters::recipes_fs::load(&config.data_dir().join("recipes"));
+    (recipes::merge(recipes::builtin(config.lang() == Lang::En), mine), errors)
+}
+
+/// A message as the agent gets it: one that calls a recipe carries the
+/// recipe's script (`domain::recipes::wire`). Applied where a message is
+/// handed to an agent and nowhere before: titles, the outbox, spoken
+/// directives and Hark's record all read what the person typed.
+fn as_delivered(text: &str) -> String {
+    hark_core::domain::recipes::wire(text, &recipes_for(&Config::load()).0)
+}
+
+#[derive(serde::Serialize)]
+pub(crate) struct RecipesOut {
+    recipes: Vec<hark_core::domain::recipes::Recipe>,
+    /// Files in the folder that are not a recipe: (file, why).
+    errors: Vec<(String, String)>,
+    /// Where a person's recipes live.
+    folder: String,
+}
+
+/// The commands that carry a script, for the composer's `/` list and the
+/// form a recipe asks before it is sent.
+#[tauri::command]
+fn recipes_list() -> RecipesOut {
+    let config = Config::load();
+    let (recipes, errors) = recipes_for(&config);
+    RecipesOut { recipes, errors, folder: config.data_dir().join("recipes").to_string_lossy().to_string() }
 }
 
 /// Every space, each where it lives: a project that has a `docs/hark`
@@ -4290,7 +4327,7 @@ fn dispatch_text(
         if let Some(note) = backend.spawn_note(&spawn) {
             emit_event(&app, serde_json::json!({ "kind": "status", "task_id": task_id, "text": note }));
         }
-        let wired = SessionSpec { directives, ..spawn.clone() };
+        let wired = SessionSpec { directives, instruction: as_delivered(&spawn.instruction), ..spawn.clone() };
         let (session, events) = backend.spawn(&wired)?;
         diag(&app, &format!("spawn one-shot agent={} task={} cwd={}", wired.agent, task_id, wired.cwd.display()));
         let mut outcome: Option<hark_agent::TurnResult> = None;
@@ -7141,6 +7178,7 @@ pub fn run() {
             artifacts_spaces,
             artifacts_tree,
             artifact_homes,
+            recipes_list,
             artifacts_move_to_project,
             artifact_read,
             artifact_cites,

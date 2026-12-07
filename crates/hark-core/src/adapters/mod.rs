@@ -13,6 +13,7 @@ pub mod message_index;
 pub mod model_fetch;
 pub mod diag_log;
 pub mod recorder;
+pub mod recipes_fs;
 pub mod registry_fetch;
 pub mod say_tts;
 pub mod shell_env;
