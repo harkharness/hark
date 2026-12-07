@@ -771,6 +771,8 @@ const C: Record<string, (a: Args) => unknown> = {
   browser_history: () => undefined,
   browser_url_now: () => null,
   browser_close: () => undefined,
+  browser_hide: () => undefined,
+  browser_show: () => undefined,
 };
 let heard = false;
 
@@ -798,7 +800,8 @@ export function seedDemo(): void {
   if (!s) return;
   document.documentElement.classList.add("demo");
   try {
-    if (s === "task") localStorage.setItem("hark.rail.v2", JSON.stringify({ "Billing endpoint v2": ["arquivos", "diff"] }));
+    // The chat on screen opens with its files beside it (lib/panelTabs).
+    if (s === "task") localStorage.setItem("hark.panel.v1", JSON.stringify({ "Billing endpoint v2": { tabs: [{ kind: "files" }], active: "files", shown: true } }));
     localStorage.setItem("hark.artifacts.open", JSON.stringify(["decisions", "runbooks"]));
   } catch {
     /* no storage */

@@ -49,10 +49,14 @@ src/
     Composer.tsx      textarea, @file autocomplete, paste, y/n shortcuts
     WorkerChips.tsx   live worker chips row
     FileViewer.tsx    local file view/edit panel (zero tokens)
-    FilesWindow.tsx   the files panel of the rail: tree, tabs, editor
+    FilesWindow.tsx   the files tab of the side panel: tree, tabs, editor
     FilesPanel.tsx    (FilesPanel/FilesEditor/FileTree are its parts)
     ShellTerminal.tsx the PTY terminal (xterm) and TerminalPane, its frame
-    PanelFrame.tsx    one rail panel: title bar, fold, expand, close
+    PanelStrip.tsx    the side panel's strip of tabs, its "+" and the
+                      launcher an empty panel shows (lib/panelTabs.ts is
+                      the model: one chat's tabs, pure)
+    PanelFrame.tsx    a framed column with a title bar (the Links of the
+                      artifacts view; the chat's panels are tabs now)
     TurnStatus.tsx    the clock under the composer while a turn runs
     Meter.tsx         the subscription rings and the ledger pill
     SearchPalette.tsx "Procurar" (Cmd+K): chats, pages, projects, history

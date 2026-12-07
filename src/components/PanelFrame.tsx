@@ -30,7 +30,8 @@ export default function PanelFrame({
   expanded: boolean;
   /** Shrunk to the title bar (rail panels only). */
   collapsed?: boolean;
-  onToggleExpand: () => void;
+  /** Absent = the frame has no "take the window" control. */
+  onToggleExpand?: () => void;
   /** Present = the frame lives in the rail and can collapse. */
   onToggleCollapse?: () => void;
   onClose: () => void;
@@ -65,7 +66,7 @@ export default function PanelFrame({
               {collapsed ? <ChevronUp size={13} /> : <ChevronDown size={13} />}
             </button>
           )}
-          {!collapsed && (
+          {!collapsed && onToggleExpand && (
             <button className="frame-ctl" onClick={onToggleExpand} title={expanded ? t("frame_restore") : t("frame_full")}>
               {expanded ? <Minimize2 size={13} /> : <Maximize2 size={13} />}
             </button>

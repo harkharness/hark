@@ -6,7 +6,7 @@ import {
   PanelResizeHandle,
   type ImperativePanelHandle,
 } from "react-resizable-panels";
-import { Compass, Copy, Download, ExternalLink, FileText, FolderTree, PanelLeft, PanelRight, Share2, SquareKanban, SquareTerminal, Volume2, VolumeX, Wallet } from "lucide-react";
+import { Copy, Download, ExternalLink, FileText, List, Maximize2, Minimize2, PanelLeft, PanelRight, Share2, SquareTerminal, Volume2, VolumeX, Wallet } from "lucide-react";
 import { colourIndex, projColour, projectsInView, scopeOf } from "./lib/scope";
 import { ANY_TOOL, chatMode, windowAllows } from "./lib/mode";
 import { bangCommand, markTold, shellBlock, untold } from "./lib/bang";
@@ -16,7 +16,6 @@ import { lang, setLang, setSpeechLang, st, t } from "./lib/i18n";
 import { conversationsOfToday, dayOf, days as journalDays, notificationLine } from "./lib/inicio";
 import Artifacts, { ArtifactLinks, ArtifactPane, type ArtSel } from "./components/Artifacts";
 import type { Destination } from "./lib/takeTo";
-import { KIND_ICON } from "./components/kindIcon";
 import Board, { type CardAsk } from "./components/Board";
 import SharePopover, { type ShareRow } from "./components/SharePopover";
 import VoiceRound from "./components/VoiceRound";
@@ -50,7 +49,10 @@ import { condense } from "./lib/mirror";
 import { recoverSession as replacementFor, sessionVanished } from "./lib/recovery";
 import { artifactFile, type PagesHome, harkTarget, pageId } from "./lib/harkLink";
 import { chatFolder, draftThread, harkOwnedSession, inicioThread, newConversationId, rekeyMessages, rekeyRecord } from "./lib/threads";
-import TerminalPane, { TerminalResume, TerminalTabs } from "./components/TerminalPane";
+import TerminalPane, { TerminalResume } from "./components/TerminalPane";
+import { disposeShell } from "./components/ShellTerminal";
+import PanelStrip, { PanelLauncher, type LaunchItem, type StripTab } from "./components/PanelStrip";
+import { BOARD, BROWSER, EMPTY as NO_PANEL, FILES, activate, closeTab, fromOldRail, fromStored, moveTab, openTab, pageTab, retarget, shellTab, togglePanel, toStored, type Panel as SidePanel, type PanelTab } from "./lib/panelTabs";
 import Transcript from "./components/Transcript";
 import EmptyProject from "./components/EmptyProject";
 import WorkerChips from "./components/WorkerChips";
@@ -92,7 +94,10 @@ import type {
   BgTask,
 } from "./types";
 
-type RailItem = "terminal" | "arquivos" | "board" | "artefatos" | "browser" | "pagina";
+/** The names the side panel's tabs are asked for by (the stacked rail's,
+ *  kept so every caller reads the same): `artefatos` is the links column
+ *  of the artifacts view, the rest are tabs of the chat's panel. */
+type RailItem = "terminal" | "arquivos" | "board" | "artefatos" | "browser";
 
 export default function App({
   forcedProject,
@@ -359,7 +364,8 @@ export default function App({
   const [filesInitialProject, setFilesInitialProject] = useState<string | undefined>();
   const filesTree = useFilesTree();
   /** Typed window taking the whole work area (menu stays). */
-  const [expanded, setExpanded] = useState<RailItem | null>(null);
+  /** The side panel taking the whole work area (the menu stays). */
+  const [panelWide, setPanelWide] = useState(false);
   /** Text handed to the composer from outside (a page to talk about). */
   const [composerPrefill, setComposerPrefill] = useState<{ text: string; nonce: number } | undefined>();
   /** Cmd+P: bumped so the files window focuses its filter. */
@@ -393,110 +399,89 @@ export default function App({
    *  sink stays for a future log viewer, if one is ever wanted. */
   const [costs, setCosts] = useState<Record<string, number>>({});
   /**
-   * THE RAIL: chat is the anchor; every typed window lives stacked on the
-   * right, collapsible to its title bar, draggable to reorder. Opening a
-   * third expanded panel collapses the oldest — nothing ever dies, it
-   * shrinks. Order in the array = order on screen.
+   * THE SIDE PANEL (lib/panelTabs): one strip of tabs beside the chat for
+   * pages, shells, the files, the browser and the board, as in the Claude
+   * Code app. It replaced the rail of stacked panels, where each one had
+   * a frame and they shared the height. Each chat keeps its own tabs:
+   * come back to a chat and its pages and its file are there. A shell is
+   * a process, not a view, so it is never reopened blind.
    */
-  // ONE panel at a time (phase 10.2): the rail shows the panel named
-  // here or nothing at all, and the choice survives a restart.
-  const RAIL_KEY = "hark.rail.v2";
-  const RAIL_ITEMS: RailItem[] = ["terminal", "arquivos", "board", "artefatos", "browser", "pagina"];
-  // Each chat keeps the panel it had open (phase 10.8), the way Claude
-  // Code's app does: come back to a chat and its terminal is there, its
-  // file is open. Persisted per thread; a terminal is a process, not a
-  // view, so it is never reopened blind.
-  // The rail STACKS its panels (30/10, back from "one at a time"): a
-  // terminal over the files over a page, the way Claude Code's app does;
-  // each one collapses to its bar, one can take the whole rail.
-  const [railByThread, setRailByThread] = useState<Record<string, RailItem[]>>(() => {
+  const PANEL_KEY = "hark.panel.v1";
+  const [panelByThread, setPanelByThread] = useState<Record<string, SidePanel>>(() => {
+    const read = (key: string): Record<string, unknown> => {
+      try {
+        const raw = window.localStorage.getItem(key);
+        const parsed = raw ? JSON.parse(raw) : null;
+        return parsed && typeof parsed === "object" && !Array.isArray(parsed) ? parsed : {};
+      } catch {
+        return {};
+      }
+    };
+    const out: Record<string, SidePanel> = {};
+    let stored = false;
     try {
-      const raw = window.localStorage.getItem(RAIL_KEY);
-      const parsed = raw ? (JSON.parse(raw) as Record<string, string[]>) : {};
-      const out: Record<string, RailItem[]> = {};
-      for (const [k, list] of Object.entries(parsed)) {
-        const items = (Array.isArray(list) ? list : []).filter((v) => (RAIL_ITEMS as string[]).includes(v) && v !== "terminal") as RailItem[];
-        if (items.length) out[k] = items;
+      stored = window.localStorage.getItem(PANEL_KEY) != null;
+    } catch {
+      /* private window */
+    }
+    if (stored) {
+      for (const [k, v] of Object.entries(read(PANEL_KEY))) {
+        const panel = fromStored(v);
+        if (panel.tabs.length) out[k] = panel;
       }
       return out;
-    } catch {
-      return {};
     }
+    // First run after the stacked rail: what each chat had open comes
+    // over as tabs, with the one page its pane showed.
+    const rails = read("hark.rail.v2");
+    const pages = read("hark.page.v1") as Record<string, { space: string; id: string } | undefined>;
+    for (const [k, list] of Object.entries(rails)) {
+      const panel = fromOldRail(Array.isArray(list) ? list.filter((v): v is string => typeof v === "string") : [], pages[k]);
+      if (panel.tabs.length) out[k] = panel;
+    }
+    return out;
   });
   useEffect(() => {
     try {
       const keep = Object.fromEntries(
-        Object.entries(railByThread).map(([k, list]) => [k, list.filter((v) => v !== "terminal")]).filter(([, list]) => (list as RailItem[]).length > 0),
+        Object.entries(panelByThread)
+          .map(([k, panel]) => [k, toStored(panel)] as const)
+          .filter(([, stored]) => stored.tabs.length > 0),
       );
-      window.localStorage.setItem(RAIL_KEY, JSON.stringify(keep));
+      window.localStorage.setItem(PANEL_KEY, JSON.stringify(keep));
     } catch {
       /* private window */
     }
-  }, [railByThread]);
-  // The page each chat shows in its artifact pane (fase 14.4): a click on
-  // an output or a hark:// link lands here, beside the chat, the way
-  // Claude Code's app shows an artifact between the terminal and the
-  // background tasks. Persisted with the rail so the page comes back.
-  const PAGE_KEY = "hark.page.v1";
-  const [pageByThread, setPageByThread] = useState<Record<string, { space: string; id: string }>>(() => {
-    try {
-      const raw = window.localStorage.getItem(PAGE_KEY);
-      return raw ? (JSON.parse(raw) as Record<string, { space: string; id: string }>) : {};
-    } catch {
-      return {};
-    }
-  });
-  useEffect(() => {
-    try {
-      window.localStorage.setItem(PAGE_KEY, JSON.stringify(pageByThread));
-    } catch {
-      /* private window */
-    }
-  }, [pageByThread]);
+  }, [panelByThread]);
+  const panel = panelByThread[threadKey] ?? NO_PANEL;
+  const setPanel = (change: (p: SidePanel) => SidePanel) =>
+    setPanelByThread((m) => ({ ...m, [threadKey]: change(m[threadKey] ?? NO_PANEL) }));
   /** The full view was opened from a chat's pane: it has a way back. */
   const [artReturn, setArtReturn] = useState(false);
   /** The cost pill's popover: the subscription windows, not the session bar. */
   const [usageOpen, setUsageOpen] = useState(false);
-  /** Panels folded to their bar, per chat. */
-  const [collapsedByThread, setCollapsedByThread] = useState<Record<string, RailItem[]>>({});
-  const collapsedItems = collapsedByThread[threadKey] ?? [];
-  const toggleCollapsed = (id: RailItem) =>
-    setCollapsedByThread((m) => {
-      const cur = m[threadKey] ?? [];
-      return { ...m, [threadKey]: cur.includes(id) ? cur.filter((x) => x !== id) : [...cur, id] };
-    });
   // The artifacts view has its own side panel (the page's links); the
   // board and the settings have none. Only a chat has the rail.
   const [artLinksOn, setArtLinksOn] = useState(false);
-  const railItems: RailItem[] =
-    view === "chat" ? (railByThread[threadKey] ?? []) : view === "artefatos" && artLinksOn ? ["artefatos"] : [];
-  const addRailItem = (id: RailItem) =>
-    setRailByThread((m) => {
-      const cur = m[threadKey] ?? [];
-      return cur.includes(id) ? m : { ...m, [threadKey]: [...cur, id] };
-    });
-  const dropRailItem = (id: RailItem) =>
-    setRailByThread((m) => {
-      const cur = m[threadKey] ?? [];
-      const next = cur.filter((x) => x !== id);
-      const out = { ...m };
-      if (next.length) out[threadKey] = next;
-      else delete out[threadKey];
-      return out;
-    });
-  // A new thread on screen starts un-expanded: the expansion was the
-  // previous chat's.
-  useEffect(() => setExpanded(null), [threadKey]);
+  // A new thread on screen starts beside the chat: taking the window was
+  // the previous chat's.
+  useEffect(() => setPanelWide(false), [threadKey]);
 
   // Real shell tabs (PTY ids). Owned here so hiding the pane keeps them.
   const [shells, setShells] = useState<string[]>([]);
   /** Which chat opened each shell: the panel shows the chat's own. */
   const [shellThread, setShellThread] = useState<Record<string, string>>({});
   const threadShells = shells.filter((id) => shellThread[id] === threadKey);
-  const [termTabByThread, setTermTabByThread] = useState<Record<string, string>>({});
-  const termTab = termTabByThread[threadKey] ?? "";
-  const setTermTab = (next: string | ((t: string) => string)) =>
-    setTermTabByThread((m) => ({ ...m, [threadKey]: typeof next === "function" ? next(m[threadKey] ?? "") : next }));
+  /** The shell on screen, or the one looked at last: where a command
+   *  sent from the chat lands. */
+  const termTab = (() => {
+    for (const id of panel.recent) {
+      const tab = panel.tabs.find((x) => x.id === id);
+      if (tab?.kind === "terminal" && threadShells.includes(tab.shell)) return tab.shell;
+    }
+    return threadShells[0] ?? "";
+  })();
+  const setTermTab = (shell: string) => setPanel((p) => activate({ ...p, shown: true }, shellTab(shell).id));
   const shellSeq = useRef(1);
   // Mirrors the sidebar panel's collapsed state (topbar toggle icon).
   const [sidebarOpen, setSidebarOpen] = useState(true);
@@ -1308,7 +1293,15 @@ export default function App({
         e.preventDefault();
         setChatPalette((q) => !q);
       }
-      if ((e.metaKey || e.ctrlKey) && e.key === "b") {
+      // The side panel's keys, the ones the Claude Code app uses.
+      const mod = e.metaKey || e.ctrlKey;
+      const key = e.key.toLowerCase();
+      const which = mod && !e.shiftKey && key === "." ? "toggle" : mod && !e.shiftKey && key === "j" ? "terminal" : mod && e.shiftKey && key === "f" ? "files" : mod && e.shiftKey && key === "b" ? "browser" : null;
+      if (which) {
+        e.preventDefault();
+        panelKeyRef.current(which);
+      }
+      if ((e.metaKey || e.ctrlKey) && !e.shiftKey && e.key === "b") {
         e.preventDefault();
         const panel = sidebarRef.current;
         if (panel) panel.isCollapsed() ? panel.expand() : panel.collapse();
@@ -1453,7 +1446,7 @@ export default function App({
   const [bar, setBar] = useState<BarState>(() => ({ pinned: readPinned(), peek: false }));
   const barRoom = scope.kind !== "all" && barFits(chatRoom);
   useEffect(() => setBar((b) => settleBar(b, barRoom)), [barRoom, threadKey]);
-  const barShown = view === "chat" && !expanded ? barMode(bar, barRoom) : "hidden";
+  const barShown = view === "chat" && !panelWide ? barMode(bar, barRoom) : "hidden";
   const toggleSessionBar = () =>
     setBar((b) => {
       const next = toggleBar(b, barRoom);
@@ -1485,7 +1478,7 @@ export default function App({
   // there, it stays, empty.
   const filesHere = threadFiles.length;
   useEffect(() => {
-    if (scope.kind === "all" && filesHere === 0) dropRailItem("arquivos");
+    if (scope.kind === "all" && filesHere === 0) setPanel((p) => closeTab(p, FILES.id));
     // Only on arriving: a panel opened by hand afterwards is left alone.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [threadKey, scope.kind]);
@@ -2640,7 +2633,9 @@ export default function App({
     return open.length;
   }
 
-  const railHas = (id: RailItem) => railItems.includes(id);
+  const tabOf = (id: Exclude<RailItem, "artefatos" | "terminal">): PanelTab => (id === "arquivos" ? FILES : id === "browser" ? BROWSER : BOARD);
+  const railHas = (id: RailItem) =>
+    id === "artefatos" ? artLinksOn : id === "terminal" ? panel.tabs.some((x) => x.kind === "terminal") : panel.tabs.some((x) => x.id === tabOf(id).id);
 
   // The task's share popover: link, resume command, transcript, brief as
   // a page. Every row is local; the footer says so.
@@ -2703,22 +2698,21 @@ export default function App({
   /** The project the scope points at, for the board's filter. */
   const scopeProject = scope.kind === "chat" ? scope.project ?? null : scope.kind === "project" ? scope.project : null;
 
-  /** Show a rail panel; whatever was there steps aside. */
+  /** Open a tab of the side panel, or go to it when it is there. */
   const ensureRailRef = useRef((_id: RailItem) => {});
   function ensureRail(id: RailItem) {
-    // The terminal opens on a REAL shell. It used to land on the feed,
-    // which is a log of the agent's tool calls — and on a fresh thread
-    // that is "(sem eventos ainda)": a dead panel where the user asked
-    // for a prompt. The feed stays a tab, it just stops being the door.
+    if (id === "artefatos") {
+      setArtLinksOn(true);
+      return;
+    }
+    // The terminal opens on a REAL shell: the one this chat already has,
+    // or a new one.
     if (id === "terminal") {
       if (threadShells.length === 0) addShell();
-      else if (!threadShells.includes(termTab)) setTermTab(threadShells[0]);
+      else setTermTab(termTab);
+      return;
     }
-    if (id === "artefatos") setArtLinksOn(true);
-    else addRailItem(id);
-    // Opening a panel unfolds it: a door that lands on a folded bar is a
-    // door to nothing.
-    setCollapsedByThread((m) => ({ ...m, [threadKey]: (m[threadKey] ?? []).filter((x) => x !== id) }));
+    setPanel((p) => openTab(p, tabOf(id)));
   }
 
   ensureRailRef.current = ensureRail;
@@ -2727,8 +2721,8 @@ export default function App({
    *  the full view. The chat is never left for a page (fase 14.4). */
   function openPage(space: string, id: string) {
     if (view === "chat") {
-      setPageByThread((m) => ({ ...m, [threadKey]: { space, id } }));
-      ensureRail("pagina");
+      // Its own tab: a second page no longer takes the place of the first.
+      setPanel((p) => openTab(p, pageTab(space, id)));
       return;
     }
     setView("artefatos");
@@ -2746,25 +2740,70 @@ export default function App({
 
   function removeRail(id: RailItem) {
     if (id === "artefatos") setArtLinksOn(false);
-    else dropRailItem(id);
-    setExpanded((e) => (e === id ? null : e));
+    else if (id === "terminal") threadShells.forEach(closeShellTab);
+    else setPanel((p) => closeTab(p, tabOf(id).id));
   }
 
-  /** Toggle from a header icon: open it, or close it if it is the one open. */
-  const toggleRail = (id: RailItem) => (railHas(id) ? removeRail(id) : ensureRail(id));
+  /** Close a tab of the side panel, and what lives under it: a shell's
+   *  process, this chat's open files. */
+  function closePanelTab(id: string) {
+    const tab = panel.tabs.find((x) => x.id === id);
+    if (!tab) return;
+    if (tab.kind === "terminal") {
+      closeShellTab(tab.shell);
+      return;
+    }
+    if (tab.kind === "files") {
+      // Closing the files closes THIS chat's files; the others keep theirs.
+      setOpenFiles((old) => old.filter((f) => (f.thread ?? GENERAL) !== threadKey));
+      setDirtyPaths((d) => new Set([...d].filter((abs) => !threadFiles.some((x) => x.f.abs === abs))));
+    }
+    setPanel((p) => closeTab(p, id));
+  }
+  function closeShellTab(shell: string) {
+    disposeShell(shell);
+    closeShell(shell);
+  }
+
+  /** What the launcher and the "+" open. A shell is always a new one;
+   *  the files, the browser and the board are one each. */
+  function launch(id: string) {
+    if (id === "terminal") addShell();
+    else if (id === "files") {
+      filesTree.set(true);
+      ensureRail("arquivos");
+    } else if (id === "browser") ensureRail("browser");
+    else if (id === "board") ensureRail("board");
+  }
+  /** The panel's keys: a shell (the one there, or a new one), the files
+   *  with the filter ready, the browser, and the panel itself. */
+  const panelKeyRef = useRef((_which: "terminal" | "files" | "browser" | "toggle") => {});
+  panelKeyRef.current = (which) => {
+    if (view !== "chat") return;
+    if (which === "toggle") setPanel(togglePanel);
+    else if (which === "terminal") ensureRail("terminal");
+    else if (which === "browser") ensureRail("browser");
+    else {
+      filesTree.set(true);
+      ensureRail("arquivos");
+      setFilesFocusKey((n) => n + 1);
+    }
+  };
 
   function addShell(): string {
     const id = `sh-${shellSeq.current++}-${Date.now() % 1e6}`;
     setShells((old) => [...old, id]);
     setShellThread((m) => ({ ...m, [id]: threadKey }));
-    setTermTab(id);
+    setPanel((p) => openTab(p, shellTab(id)));
     return id;
   }
 
   function closeShell(id: string) {
     setShells((old) => old.filter((s) => s !== id));
-    // Closing the active shell falls back to whichever of the chat's remains.
-    setTermTab((t) => (t === id ? (threadShells.find((s) => s !== id) ?? "") : t));
+    // Its tab goes with it, in the chat that opened it: a shell can end
+    // by itself (exit) while another chat is on screen.
+    const owner = shellThread[id] ?? threadKey;
+    setPanelByThread((m) => (m[owner] ? { ...m, [owner]: closeTab(m[owner], shellTab(id).id) } : m));
   }
 
   /**
@@ -2821,9 +2860,7 @@ export default function App({
       allowAlways.current.delete(from);
     }
     setHistoryDone((old) => rekeyRecord(old, from, to));
-    setPageByThread((old) => rekeyRecord(old, from, to));
-    setRailByThread((old) => rekeyRecord(old, from, to));
-    setCollapsedByThread((old) => rekeyRecord(old, from, to));
+    setPanelByThread((old) => rekeyRecord(old, from, to));
     setFocusedTask((old) => (old && old.title === from ? { ...old, title: to } : old));
   }
   const rekeyThreadRef = useRef(rekeyThread);
@@ -2876,8 +2913,7 @@ export default function App({
 
   runInTerminalRef.current = runInTerminal;
   function runInTerminal(cmd: string, execute: boolean) {
-    ensureRail("terminal");
-    const existing = shells.includes(termTab) ? termTab : shells[0];
+    const existing = threadShells.includes(termTab) ? termTab : threadShells[0];
     const target = existing ?? addShell();
     if (existing) setTermTab(existing);
     const payload = terminalPayload(cmd, execute);
@@ -3704,16 +3740,18 @@ export default function App({
   useEffect(() => {
     ipc.artifactHomes().then(setPagesHomes).catch(() => setPagesHomes([]));
   }, [artTick, projectsKey]);
-  const pane = pageByThread[threadKey];
+  const panelPages = panel.tabs.flatMap((x) => (x.kind === "page" ? [x.space] : []));
+  const panelPagesKey = panelPages.join("\n");
   const wantedSpaces = useMemo(() => {
     const set = new Set<string>();
     for (const o of rawOutputs) {
       const art = artifactFile(o.path, pagesHomes);
       if (art) set.add(art.space);
     }
-    if (pane) set.add(pane.space);
+    for (const space of panelPages) set.add(space);
     return [...set].sort();
-  }, [rawOutputs, pane, pagesHomes]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [rawOutputs, panelPagesKey, pagesHomes]);
   const wantedKey = wantedSpaces.join("\n");
   useEffect(() => {
     if (!wantedSpaces.length) return;
@@ -3732,8 +3770,6 @@ export default function App({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [wantedKey, artTick]);
   const threadOutputs = useMemo(() => withPages(rawOutputs, artTrees, pagesHomes), [rawOutputs, artTrees, pagesHomes]);
-  /** The pane's page as the index knows it: its title and kind for the head. */
-  const paneNode = pane ? artTrees[pane.space]?.nodes.find((n) => n.id === pane.id) : undefined;
   const visibleMessages = useMemo(
     () => {
       // A past day of Hark's chat, read back from the journal: the thread
@@ -3851,73 +3887,12 @@ export default function App({
         }}
       />
   );
-  const frameTerminal = () => (
-    <PanelFrame
-      title={t("frame_terminal")}
-      tabs={
-        <TerminalTabs
-          shells={threadShells}
-          active={termTab}
-          onActivate={setTermTab}
-          onAddShell={addShell}
-          onCloseShell={closeShell}
-        />
-      }
-      actions={
-        focusedTask?.sessionId ? (
-          <TerminalResume
-            onResumeSession={pasteResume}
-            spent={!!heldBy}
-            disabled={terminalResumeFor(catalog, focusedAgent)}
-          />
-        ) : undefined
-      }
-      expanded={expanded === "terminal"}
-      onToggleExpand={() => setExpanded((e) => (e === "terminal" ? null : "terminal"))}
-      {...collapseProps("terminal")}
-      onClose={() => removeRail("terminal")}
-    >
-      <TerminalPane
-        shells={threadShells}
-        active={termTab}
-        cwd={focusedFolder ?? activeProject?.path}
-        onAddShell={addShell}
-        onCloseShell={closeShell}
-        onActivate={setTermTab}
-      />
-    </PanelFrame>
-  );
-  const frameBoard = () => (
-    <PanelFrame
-      title={t("frame_board")}
-      expanded={expanded === "board"}
-      onToggleExpand={() => setExpanded((e) => (e === "board" ? null : "board"))}
-      {...collapseProps("board")}
-      onClose={() => removeRail("board")}
-    >
-      <Board
-        tasks={board}
-        projects={isMain ? allProjects : undefined}
-        colourOf={colourOf}
-        filter={isMain ? scopeProject : undefined}
-        liveTitles={liveTitles}
-        asking={askingByTask}
-        costs={costs}
-        onAnswerPermission={(id, allow) => void answerPermission(id, allow)}
-        onMove={(title, status) => ipc.boardMove(title, status).then(refresh).catch(() => {})}
-        onOpen={openTaskFromSidebar}
-        onSubtask={(title, index, done) => ipc.boardSubtaskToggle(title, index, done).then(refresh).catch(() => {})}
-      />
-    </PanelFrame>
-  );
   /** The links of the artifact page on screen: what it is, where it came
    *  from, what it ties to. */
   const frameArtefatos = () => (
     <PanelFrame
       title={t("frame_artifacts")}
-      expanded={expanded === "artefatos"}
-      onToggleExpand={() => setExpanded((e) => (e === "artefatos" ? null : "artefatos"))}
-      {...collapseProps("artefatos")}
+      expanded={false}
       onClose={() => removeRail("artefatos")}
     >
       <ArtifactLinks
@@ -3976,109 +3951,148 @@ export default function App({
     // enters the chat, the page stays a reference.
     setComposerPrefill({ text: extra ? `${extra}\n${link} ` : `${link} `, nonce: Date.now() });
   }
-  /** One page beside the chat (fase 14.4): the output clicked, the link
-   *  followed. Expanding opens the full view with a way back. */
-  const framePagina = () => {
-    const sel = pageByThread[threadKey];
-    const PaneIcon = paneNode ? KIND_ICON[paneNode.kind] : null;
-    return (
-      <PanelFrame
-        title={paneNode?.title ?? t("frame_page")}
-        lead={PaneIcon && paneNode ? <PaneIcon size={13} className={`art-kind ${paneNode.kind}`} /> : undefined}
-        expanded={false}
-        onToggleExpand={() => sel && expandPage(sel)}
-        {...collapseProps("pagina")}
-        onClose={() => removeRail("pagina")}
-      >
-        {sel ? (
-          <ArtifactPane
-            sel={sel}
-            onSel={(next) => setPageByThread((m) => ({ ...m, [threadKey]: next }))}
-            tick={artTick}
-            colourOf={colourOf}
-            onOpenTask={(title, sessionId) => void openTaskByTitle(title, sessionId)}
-            onTakeTo={takePageTo}
-            onSendTo={sendPageTo}
-            recentChats={recentChats}
-          />
-        ) : (
-          <div className="art-empty dim">{t("art_none_pages")}</div>
-        )}
-      </PanelFrame>
-    );
-  };
-  /** A real page beside the chat (a child webview the panel steers). */
-  const frameBrowser = () => (
-    <PanelFrame
-      title={t("frame_browser")}
-      expanded={expanded === "browser"}
-      onToggleExpand={() => setExpanded((e) => (e === "browser" ? null : "browser"))}
-      {...collapseProps("browser")}
-      onClose={() => removeRail("browser")}
-    >
-      <BrowserPanel key={threadKey} storageKey={threadKey} />
-    </PanelFrame>
-  );
-  /** One frame per rail item. */
-  const frameFor = (id: RailItem) =>
-    id === "terminal"
-        ? frameTerminal()
-        : id === "board"
-          ? frameBoard()
-          : id === "artefatos"
-            ? frameArtefatos()
-            : id === "browser"
-              ? frameBrowser()
-              : id === "pagina"
-                ? framePagina()
-                : frameArquivos();
-  /** The collapse control every stacked frame gets (not while expanded). */
-  const collapseProps = (id: RailItem) =>
-    expanded ? {} : { collapsed: collapsedItems.includes(id), onToggleCollapse: () => toggleCollapsed(id) };
-  /** The files window: the tree column, the tabs in the header, the viewer. */
-  const frameArquivos = () => (
-    <PanelFrame
-      title={t("frame_files")}
-      lead={<TreeToggle open={filesTree.open} onToggle={filesTree.toggle} />}
-      tabs={
-        <FileTabs
-          files={threadFiles.map((x) => x.f)}
-          active={threadFiles.findIndex((x) => x.i === activeFile)}
-          dirty={dirtyPaths}
-          onActivate={(j) => {
-            const hit = threadFiles[j];
-            if (!hit) return;
-            setActiveFile(hit.i);
-            lastFocus.current.set(hit.f.abs, Date.now());
-          }}
-          onCloseTab={(j) => {
-            const hit = threadFiles[j];
-            if (hit) closeFileTab(hit.i);
-          }}
-        />
-      }
-      expanded={expanded === "arquivos"}
-      onToggleExpand={() => setExpanded((e) => (e === "arquivos" ? null : "arquivos"))}
-      {...collapseProps("arquivos")}
-      onClose={() => {
-        // Closing the window closes THIS chat's tabs; the others keep theirs.
-        setOpenFiles((old) => old.filter((f) => (f.thread ?? GENERAL) !== threadKey));
-        setDirtyPaths((d) => new Set([...d].filter((abs) => !threadFiles.some((x) => x.f.abs === abs))));
-        removeRail("arquivos");
-      }}
-    >
-      <FilesWindow
-        projects={projectsInView(projects, scope)}
-        files={openFiles}
-        active={threadFiles.some((x) => x.i === activeFile) ? activeFile : -1}
-        initialProject={filesInitialProject}
-        treeOpen={filesTree.open}
-        onOpen={openFile}
-        onDirty={onFileDirty}
-        onWidth={filesTree.onWidth}
-        focusKey={filesFocusKey}
+  /** The tabs as the strip draws them: a page by its title and kind from
+   *  the index, a shell by its number in this chat. */
+  const stripTabs: StripTab[] = panel.tabs.map((x) => {
+    if (x.kind === "page") {
+      const node = artTrees[x.space]?.nodes.find((n) => n.id === x.page);
+      return { id: x.id, kind: x.kind, title: node?.title ?? x.page, pageKind: node?.kind };
+    }
+    if (x.kind === "terminal") return { id: x.id, kind: x.kind, title: t("panel_terminal_n", { n: threadShells.indexOf(x.shell) + 1 }) };
+    if (x.kind === "files") return { id: x.id, kind: x.kind, title: t("panel_files"), dirty: threadFiles.some((f) => dirtyPaths.has(f.f.abs)) };
+    return { id: x.id, kind: x.kind, title: x.kind === "browser" ? t("panel_browser") : t("panel_board") };
+  });
+  const launchItems: LaunchItem[] = [
+    { id: "terminal", label: t("panel_terminal"), shortcut: "⌘J", state: threadShells.length ? t("panel_shells_n", { n: threadShells.length }) : undefined },
+    { id: "files", label: t("panel_files"), shortcut: "⇧⌘F", state: railHas("arquivos") ? t("panel_open") : undefined },
+    { id: "browser", label: t("panel_browser"), shortcut: "⇧⌘B", state: railHas("browser") ? t("panel_open") : undefined },
+    // The main window has the board as a view of its own.
+    ...(isMain ? [] : [{ id: "board", label: t("panel_board"), state: railHas("board") ? t("panel_open") : undefined }]),
+  ];
+  const activeTab = panel.tabs.find((x) => x.id === panel.active) ?? null;
+  /**
+   * The side panel: the strip, and under it the tab on screen. What must
+   * not lose its state stays mounted while its tab exists, only hidden:
+   * a shell keeps its screen, the files their unsaved drafts, the browser
+   * its page. A page and the board are drawn again when their turn comes.
+   */
+  const sidePanel = () => (
+    <div className="sidepanel">
+      <PanelStrip
+        tabs={stripTabs}
+        active={panel.active}
+        items={launchItems}
+        onActivate={(id) => setPanel((p) => activate(p, id))}
+        onClose={closePanelTab}
+        onMove={(id, to) => setPanel((p) => moveTab(p, id, to))}
+        onLaunch={launch}
+        onHide={() => {
+          setPanelWide(false);
+          setPanel(togglePanel);
+        }}
+        actions={
+          <>
+            {activeTab?.kind === "terminal" && focusedTask?.sessionId && (
+              <TerminalResume onResumeSession={pasteResume} spent={!!heldBy} disabled={terminalResumeFor(catalog, focusedAgent)} />
+            )}
+            {activeTab && (
+              <button
+                className="frame-ctl"
+                title={panelWide ? t("panel_restore") : activeTab.kind === "page" ? t("frame_full") : t("panel_expand")}
+                onClick={() =>
+                  // A page has a full view of its own: the artifacts, with a way back.
+                  activeTab.kind === "page" && !panelWide ? expandPage({ space: activeTab.space, id: activeTab.page }) : setPanelWide((w) => !w)
+                }
+              >
+                {panelWide ? <Minimize2 size={13} /> : <Maximize2 size={13} />}
+              </button>
+            )}
+          </>
+        }
       />
-    </PanelFrame>
+      <div className="sidepanel-body">
+        {!activeTab && <PanelLauncher items={launchItems} onLaunch={launch} />}
+        {threadShells.length > 0 && (
+          <div className="sidepanel-slot" style={activeTab?.kind === "terminal" ? undefined : { display: "none" }}>
+            <TerminalPane shells={threadShells} active={termTab} cwd={focusedFolder ?? activeProject?.path} onAddShell={addShell} onCloseShell={closeShell} onActivate={setTermTab} />
+          </div>
+        )}
+        {railHas("arquivos") && (
+          <div className="sidepanel-slot" style={activeTab?.kind === "files" ? undefined : { display: "none" }}>
+            {/* The files' own bar: the tree toggle and the open files. */}
+            <div className="sidepanel-bar">
+              <TreeToggle open={filesTree.open} onToggle={filesTree.toggle} />
+              <div className="frame-tabs">
+                <FileTabs
+                  files={threadFiles.map((x) => x.f)}
+                  active={threadFiles.findIndex((x) => x.i === activeFile)}
+                  dirty={dirtyPaths}
+                  onActivate={(j) => {
+                    const hit = threadFiles[j];
+                    if (!hit) return;
+                    setActiveFile(hit.i);
+                    lastFocus.current.set(hit.f.abs, Date.now());
+                  }}
+                  onCloseTab={(j) => {
+                    const hit = threadFiles[j];
+                    if (hit) closeFileTab(hit.i);
+                  }}
+                />
+              </div>
+            </div>
+            <FilesWindow
+              projects={projectsInView(projects, scope)}
+              files={openFiles}
+              active={threadFiles.some((x) => x.i === activeFile) ? activeFile : -1}
+              initialProject={filesInitialProject}
+              treeOpen={filesTree.open}
+              onOpen={openFile}
+              onDirty={onFileDirty}
+              onWidth={filesTree.onWidth}
+              focusKey={filesFocusKey}
+            />
+          </div>
+        )}
+        {railHas("browser") && (
+          <div className="sidepanel-slot" style={activeTab?.kind === "browser" ? undefined : { display: "none" }}>
+            <BrowserPanel key={threadKey} storageKey={threadKey} hidden={activeTab?.kind !== "browser"} />
+          </div>
+        )}
+        {activeTab?.kind === "board" && (
+          <div className="sidepanel-slot">
+            <Board
+              tasks={board}
+              projects={isMain ? allProjects : undefined}
+              colourOf={colourOf}
+              filter={isMain ? scopeProject : undefined}
+              liveTitles={liveTitles}
+              asking={askingByTask}
+              costs={costs}
+              onAnswerPermission={(id, allow) => void answerPermission(id, allow)}
+              onMove={(title, status) => ipc.boardMove(title, status).then(refresh).catch(() => {})}
+              onOpen={openTaskFromSidebar}
+              onSubtask={(title, index, done) => ipc.boardSubtaskToggle(title, index, done).then(refresh).catch(() => {})}
+            />
+          </div>
+        )}
+        {activeTab?.kind === "page" && (
+          <div className="sidepanel-slot">
+            <ArtifactPane
+              key={activeTab.id}
+              sel={{ space: activeTab.space, id: activeTab.page }}
+              // A page named inside the page: this tab becomes it.
+              onSel={(next) => setPanel((p) => retarget(p, activeTab.id, pageTab(next.space, next.id)))}
+              tick={artTick}
+              colourOf={colourOf}
+              onOpenTask={(title, sessionId) => void openTaskByTitle(title, sessionId)}
+              onTakeTo={takePageTo}
+              onSendTo={sendPageTo}
+              recentChats={recentChats}
+            />
+          </div>
+        )}
+      </div>
+    </div>
   );
 
   const placeholder = inicioFocus
@@ -4163,14 +4177,8 @@ export default function App({
         </button>
       )}
 
-      {expanded ? (
-        <div className="workarea expanded-area">
-          {expanded === "terminal"
-              ? frameTerminal()
-              : expanded === "board"
-                ? frameBoard()
-                : frameArquivos()}
-        </div>
+      {panelWide && view === "chat" && panel.shown ? (
+        <div className="workarea expanded-area">{sidePanel()}</div>
       ) : (
         <PanelGroup direction="horizontal" autoSaveId="hark-code" className="workarea">
           <Panel
@@ -4544,45 +4552,18 @@ export default function App({
                     data-session-toggle
                     onClick={toggleSessionBar}
                   >
+                    <List size={13} />
+                  </button>
+                  {/* One door for everything that opens beside the chat:
+                      what to open is in the panel's launcher and its "+". */}
+                  <button
+                    className={`chat-head-btn ${panel.shown ? "on" : ""}`}
+                    title={`${panel.shown ? t("panel_hide") : t("panel_show")} · ⌘.`}
+                    aria-pressed={panel.shown}
+                    onClick={() => setPanel(togglePanel)}
+                  >
                     <PanelRight size={13} />
                   </button>
-                  <button
-                    className={`chat-head-btn ${railHas("terminal") ? "on" : ""}`}
-                    title={t("terminal_btn")}
-                    onClick={() => toggleRail("terminal")}
-                  >
-                    <SquareTerminal size={13} />
-                  </button>
-                  <button
-                    className={`chat-head-btn ${railHas("arquivos") ? "on" : ""}`}
-                    title={t("frame_files")}
-                    onClick={() => {
-                      if (railHas("arquivos")) {
-                        removeRail("arquivos");
-                      } else {
-                        filesTree.set(true);
-                        ensureRail("arquivos");
-                      }
-                    }}
-                  >
-                    <FolderTree size={13} />
-                  </button>
-                  <button
-                    className={`chat-head-btn ${railHas("browser") ? "on" : ""}`}
-                    title={t("frame_browser")}
-                    onClick={() => toggleRail("browser")}
-                  >
-                    <Compass size={13} />
-                  </button>
-                  {!isMain && (
-                    <button
-                      className={`chat-head-btn ${railHas("board") ? "on" : ""}`}
-                      title={t("frame_board")}
-                      onClick={() => toggleRail("board")}
-                    >
-                      <SquareKanban size={13} />
-                    </button>
-                  )}
                 </div>
               )}
               {isMain && view === "artefatos" ? (
@@ -4719,8 +4700,6 @@ export default function App({
                     <button
                       onClick={() => {
                         ensureRail("terminal");
-                        if (threadShells[0]) setTermTab(threadShells[0]);
-                        else addShell();
                       }}
                     >
                       {t("held_goto")}
@@ -4852,18 +4831,11 @@ export default function App({
             )}
             </div>
           </Panel>
-          {railItems.length > 0 && (
+          {(view === "chat" ? panel.shown : view === "artefatos" && artLinksOn) && (
             <>
               <PanelResizeHandle className="rhandle" />
               <Panel defaultSize={42} minSize={20} className="pane">
-                {/* The rail: the chat's panels stacked, an expanded one alone. */}
-                <div className="rail">
-                  {(expanded && railItems.includes(expanded) ? [expanded] : railItems).map((id) => (
-                    <div key={id} className={`rail-slot ${!expanded && collapsedItems.includes(id) ? "collapsed" : ""}`}>
-                      {frameFor(id)}
-                    </div>
-                  ))}
-                </div>
+                {view === "chat" ? sidePanel() : <div className="rail"><div className="rail-slot">{frameArtefatos()}</div></div>}
               </Panel>
             </>
           )}

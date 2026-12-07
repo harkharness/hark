@@ -117,12 +117,20 @@ and can be stopped from its card; what stays up, a dev server or a
 watcher, belongs in the terminal panel. Only what you type runs: text
 sent to the field from a page is never a command.
 
-**Each chat keeps its own side panels, stacked.** The terminal, the
-files window and the browser open on the rail together, one over the
-other, to the right of the chat and its session bar; each folds to its
-bar, and any one can take the whole rail. They belong to the chat they were opened in: come back to a
-chat and its shell, its open file or its page is still there, and
-another chat has its own. The board and the artifacts are views of
+**Each chat has one side panel, in tabs.** A strip of tabs to the right
+of the chat and its session bar, as in the Claude Code app. A page, a
+shell, the files, the browser: each opens as a tab, and the one on
+screen has the panel's whole height. Several pages stay open side by
+side, and every shell is a tab of its own. One button at the top of the
+chat shows and hides the panel (`⌘.`); with nothing open the panel is a
+launcher that lists what can open there, each with its shortcut (`⌘J` a
+terminal, `⇧⌘F` the files, `⇧⌘B` the browser), and the `+` of the strip
+is the same list as a menu. A tab closes on its `×` or the middle button
+and drags to another place; the arrows at the right make the panel take
+the window. The tabs belong to the chat they were opened in: come back
+to a chat and its pages and its open file are there, and another chat
+has its own. A shell is a process, so it is not reopened by itself.
+The board and the artifacts are views of
 their own, with no chat panels; the artifacts view has the page's links
 instead.
 
@@ -261,13 +269,13 @@ people is a JSON merge conflict like any other.
   ("…como ficou no ADR 004"), by its `hark://` link, through the session
   panel's outputs, or by opening its file in the files window.
 - **A page opens beside the chat, never instead of it.** A `hark://` link
-  in a reply or an output in the session bar opens the page in an
-  *artifact* pane of the rail, stacked with the terminal and the files,
-  the way Claude Code's app shows an artifact: the page alone, with its
-  own source, comment and "take to" controls. The pane's expand button
-  opens the full artifacts view (tree, gallery, links) with a "back to
-  chat" button at the top of the tree; each chat remembers the page its
-  pane showed.
+  in a reply or an output in the session bar opens the page as a tab of
+  the chat's side panel, the way Claude Code's app shows an artifact:
+  the page alone, with its own source, comment and "take to" controls.
+  A second page is a second tab, not a replacement. The arrows of the
+  strip open the full artifacts view (tree, gallery, links) with a "back
+  to chat" button at the top of the tree; each chat remembers the pages
+  it had open.
 - **A new chat gets a name.** The first message of a chat, when it reads
   as a sentence, is handed to the light model for a short title (a few
   cents, once); a short message is its own name.

@@ -7,7 +7,7 @@ banner:
   content: "<b>Hark is in development.</b> Most testing so far was done with the Claude Code CLI on macOS. Running another agent or system? <a href=\"/docs/en/build/testing-other-agents-and-oss/\">Help us test it.</a>"
 ---
 
-Each chat keeps its own side panels, stacked on the rail: the terminal, the files window, the browser and the artifact pane open one over the other, to the right of the chat and its session bar; each folds to its bar, and any one can take the whole rail. They belong to the chat they were opened in: come back to a chat and its shell, its open file or its page is still there, and another chat has its own.
+Each chat has one side panel, a strip of tabs to the right of the chat and its session bar, as in the Claude Code app. A page, a shell, the files, the browser: each opens as a tab, and the one on screen has the panel's whole height. Several pages stay open side by side, and every shell is a tab of its own. One button at the top of the chat shows and hides the panel (`⌘.`); with nothing open the panel is a launcher that lists what can open there, each with its shortcut (`⌘J` a terminal, `⇧⌘F` the files, `⇧⌘B` the browser), and the `+` of the strip is the same list as a menu. A tab closes on its `×` or the middle button and drags to another place; the arrows at the right make the panel take the window. The tabs belong to the chat they were opened in: come back to a chat and its pages and its open file are there, and another chat has its own. A shell is a process, so it is not reopened by itself.
 
 ## The chat
 

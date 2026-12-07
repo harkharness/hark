@@ -5,10 +5,10 @@ sidebar:
   order: 2
 banner:
   content: "<b>O Hark está em desenvolvimento.</b> A maior parte dos testes até agora foi feita com o CLI do Claude Code no macOS. Usa outro agente ou sistema? <a href=\"/docs/pt-br/build/testing-other-agents-and-oss/\">Ajude a testar.</a>"
-source_hash: 31d303e45429
+source_hash: 8ab1bbf2f3a3
 ---
 
-Cada chat tem seus próprios painéis laterais, empilhados no trilho: o terminal, a janela de arquivos, o navegador e o painel de artefato abrem um sobre o outro, à direita do chat e da sua barra de sessão; cada um dobra até sua barra, e qualquer um pode tomar o trilho inteiro. Eles pertencem ao chat em que foram abertos: volte a um chat e seu shell, seu arquivo aberto ou sua página ainda estão lá, e outro chat tem os seus.
+Cada chat tem um painel lateral, uma faixa de abas à direita do chat e da sua barra de sessão, como no app do Claude Code. Uma página, um shell, os arquivos, o navegador: cada um abre como aba, e a que está na tela tem a altura inteira do painel. Várias páginas ficam abertas lado a lado, e cada shell é uma aba própria. Um botão no topo do chat mostra e esconde o painel (`⌘.`); sem nada aberto o painel é um lançador que lista o que pode abrir ali, cada item com seu atalho (`⌘J` um terminal, `⇧⌘F` os arquivos, `⇧⌘B` o navegador), e o `+` da faixa é a mesma lista em forma de menu. Uma aba fecha no `×` ou com o botão do meio e arrasta para outro lugar; as setas à direita fazem o painel tomar a janela. As abas pertencem ao chat em que foram abertas: volte a um chat e suas páginas e seu arquivo aberto estão lá, e outro chat tem as suas. Um shell é um processo, então não é reaberto sozinho.
 
 ## O chat
 

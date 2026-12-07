@@ -415,6 +415,82 @@ button svg, .perm-head svg, .side-pin svg, .scope svg, .worker-chip svg {
 .expanded-area { flex: 1; min-height: 0; display: flex; }
 .expanded-area .frame { flex: 1; }
 
+/* ---- the side panel: one strip of tabs beside the chat (lib/panelTabs) ----
+   It replaced the rail of stacked frames. One surface, the tab on screen
+   with the whole height; the strip is the only chrome it has. */
+.sidepanel {
+  display: flex; flex-direction: column; min-height: 0; flex: 1;
+  background: var(--panel); border: 1px solid var(--border);
+  border-radius: 12px; margin: 8px 8px 8px 4px; overflow: hidden;
+}
+.expanded-area .sidepanel { margin-left: 8px; }
+.panel-strip {
+  display: flex; align-items: center; gap: 6px; flex: 0 0 auto;
+  padding: 5px 6px 5px 8px; border-bottom: 1px solid var(--border); min-width: 0;
+}
+/* Many tabs: the long titles give way first, a short one ("Files") keeps
+   its name, and past that the strip scrolls instead of crushing them. */
+.panel-tabs { display: flex; align-items: center; gap: 2px; flex: 1 1 auto; min-width: 0; overflow-x: auto; scrollbar-width: none; }
+.panel-tabs::-webkit-scrollbar { display: none; }
+.panel-tab {
+  display: inline-flex; align-items: center; min-width: 78px; flex: 0 1 auto;
+  border-radius: 7px; color: var(--dim);
+}
+.panel-tab:hover { color: var(--text); background: rgba(255,255,255,.04); }
+.panel-tab.on { color: var(--text-strong); background: var(--panel-2); }
+.panel-tab-name {
+  display: inline-flex; align-items: center; gap: 6px; min-width: 0;
+  background: none; border: none; color: inherit; font: inherit; font-size: var(--fs-meta);
+  padding: 4px 2px 4px 9px; cursor: pointer; border-radius: 7px;
+}
+.panel-tab-name > svg { flex: 0 0 auto; }
+.panel-tab-title { min-width: 0; max-width: 150px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.panel-tab-dirty { width: 6px; height: 6px; border-radius: 50%; background: var(--warn); flex: 0 0 auto; }
+.panel-tab-close {
+  flex: 0 0 auto; width: 18px; height: 18px; margin-right: 3px; padding: 0;
+  display: inline-flex; align-items: center; justify-content: center;
+  background: none; border: none; border-radius: 5px; color: var(--dim); cursor: pointer;
+  opacity: 0; transition: opacity .12s ease;
+}
+.panel-tab:hover .panel-tab-close, .panel-tab.on .panel-tab-close { opacity: .7; }
+.panel-tab-close:hover { opacity: 1; color: var(--err); background: rgba(255,255,255,.06); }
+.panel-plus { position: relative; flex: 0 0 auto; display: inline-flex; }
+.panel-strip .frame-ctl {
+  width: 24px; height: 22px; padding: 0; border-radius: 7px; cursor: pointer;
+  background: none; border: none; color: var(--dim);
+  display: inline-flex; align-items: center; justify-content: center;
+}
+.panel-strip .frame-ctl:hover { color: var(--text); background: rgba(255,255,255,.06); }
+.panel-strip .frame-ctl.on { color: var(--accent); }
+.panel-strip-actions { display: inline-flex; align-items: center; gap: 2px; flex: 0 0 auto; }
+.panel-strip-actions > :not(.frame-ctl) { margin-right: 6px; }
+.panel-menu {
+  position: fixed; z-index: 40; min-width: 250px;
+  background: var(--panel); border: 1px solid var(--border-strong); border-radius: 10px;
+  padding: 5px; box-shadow: 0 16px 40px rgba(0,0,0,.55); display: grid; gap: 1px;
+}
+.panel-launch-row {
+  display: flex; align-items: center; gap: 9px; width: 100%;
+  background: none; border: none; border-radius: 7px; padding: 6px 9px;
+  color: var(--text); font: inherit; font-size: var(--fs-ui); text-align: left; cursor: pointer;
+}
+.panel-launch-row:hover { background: var(--panel-2); }
+.panel-launch-row > svg { color: var(--dim); flex: 0 0 auto; }
+.panel-launch-name { flex: 0 0 auto; }
+.panel-launch-state { color: var(--dim); font-size: var(--fs-meta); flex: 1 1 auto; min-width: 0; }
+.panel-launch-key { margin-left: auto; color: var(--dim); font-family: var(--font-mono); font-size: var(--fs-caps); letter-spacing: .04em; }
+/* The empty panel: what can open here, in the middle of it. */
+.panel-launcher { flex: 1; min-height: 0; display: flex; align-items: center; justify-content: center; padding: 24px; }
+.panel-launch-list { display: grid; gap: 2px; width: min(280px, 100%); }
+.panel-launch-hint { color: var(--dim); font-size: var(--fs-meta); padding: 0 9px 8px; }
+.sidepanel-body { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.sidepanel-slot { flex: 1; min-height: 0; min-width: 0; display: flex; flex-direction: column; }
+/* A tab's own bar under the strip (the files: tree toggle and open files). */
+.sidepanel-bar {
+  display: flex; align-items: center; gap: 6px; flex: 0 0 auto; min-width: 0;
+  padding: 4px 8px; border-bottom: 1px solid var(--border);
+}
+
 /* tab strip shared by Arquivo/Terminal windows */
 .filetabs {
   display: flex; align-items: center; gap: 2px; padding: 6px 8px;
