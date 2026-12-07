@@ -256,11 +256,28 @@ people is a JSON merge conflict like any other.
   children — it is your file, so it asks nothing twice).
 - **The space home** shows what moved last. The tree is the documentation;
   the home is only the freshest touches.
-- **A page** opens with its breadcrumb, its kind, when it was edited and
-  the chat it was born in, when an agent wrote it: that chip opens the chat.
-  Markdown reads rendered and edits in place (the pencil). HTML renders in
-  an isolated frame with scripts off; turn them on for a slide deck that
-  needs them — even then the frame has no access to Hark.
+- **A page** has one bar: its name on the left, its actions as icons on
+  the right (comments, take to a chat, source, scripts, links, share).
+  The name is a menu: where the page sits, its kind and when it was
+  edited, its file, the chat it was born in (when an agent wrote it) and
+  "show the file". Markdown reads rendered and edits in place (the
+  pencil). HTML renders in an isolated frame with scripts off; turn them
+  on for a slide deck that needs them — even then the frame has no
+  access to Hark.
+- **A design is walked like a map.** A drag moves the canvas (with the
+  hand, or holding Space), a scroll moves it, a pinch or ⌘ + scroll
+  zooms at the pointer, from 5% to 400%; the corner has −, +, the zoom
+  (a click fits everything on screen) and 1:1. A design that marks its
+  sections (`data-artboard="Name"`, with `data-size="390x844"` for a
+  section of another size) shows them all side by side, each under its
+  name: one file, several screens. A click on a name opens that artboard
+  alone, where it is edited and marked, with arrows to the next one.
+- **The palette** floats under a deck, a design or an html document:
+  select, the hand (designs only), pen, rectangle, text, the comments,
+  and **Talk**. Pen, rectangle and text draw a mark for a comment; they
+  never change the page. Talk puts the page's link, and what is marked
+  on it, in the field of the chat beside the page (in the full artifacts
+  view it asks which chat).
 - **The view is documentation, not a chat.** There is no composer here.
   "Levar para…" on a page offers Hark, the chat it was born in, recent
   chats or a new one, and puts the page's link in that chat's field;
@@ -342,11 +359,11 @@ people is a JSON merge conflict like any other.
   When that chat writes the page, the comment reads "answered by hark"
   and the page shows the agent's version with accept and undo, as
   always. Plain comments stay yours and never enter a chat.
-  On a deck, a design or an html document the comments column brings
-  a markup bar: select (a click on a text anchors to it), pen, rectangle
-  and text draw over the page, and the mark is the anchor, in page
-  pixels, on the slide it sits on, with the words under it named
-  ("the region at (99, 59), 537×147 px on slide 1, over «Billing v2»").
+  On a deck, a design or an html document the palette's pen, rectangle
+  and text draw over the page and open the column: the mark is the
+  anchor, in page pixels, on the slide or the artboard it sits on, with
+  the words under it named ("the region at (99, 59), 537×147 px on
+  slide 1, over «Billing v2»", or "…on the artboard «Checkout»").
   Open marks stay drawn over the page, numbered like their comments.
 - **Versions and marked changes.** A page keeps the versions you saw:
   the first opening takes the baseline, "accept" takes the current text,

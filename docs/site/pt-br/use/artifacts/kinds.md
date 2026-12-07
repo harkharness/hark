@@ -5,7 +5,7 @@ sidebar:
   order: 1
 banner:
   content: "<b>O Hark está em desenvolvimento.</b> A maior parte dos testes até agora foi feita com o CLI do Claude Code no macOS. Usa outro agente ou sistema? <a href=\"/docs/pt-br/build/testing-other-agents-and-oss/\">Ajude a testar.</a>"
-source_hash: ea9dcb1ac6f6
+source_hash: 7f597660f01c
 ---
 
 **Artefatos** é a documentação desta máquina: páginas que você e os agentes escrevem, guardadas em uma árvore como uma wiki guarda as suas, um *espaço* por projeto mais um pessoal. Uma página é um arquivo em `~/.hark/artifacts/<space>/`; a árvore é um `index.json` ao lado, e um arquivo largado ali à mão é adotado na raiz na próxima leitura. Nada aqui custa tokens para navegar.
@@ -18,7 +18,7 @@ source_hash: ea9dcb1ac6f6
 |---|---|---|
 | Documento | `.md` | markdown, renderizado como uma coluna de leitura |
 | Apresentação | `.html` | uma sequência de slides em um palco de 1280×720, com o paginador, a tira de miniaturas, as setas e o modo de apresentação do Hark |
-| Design | `.html` | um canvas no seu próprio tamanho em uma prancheta que o Hark aproxima e arrasta |
+| Design | `.html` | uma ou várias pranchas no seu próprio tamanho em uma tela percorrida como um mapa |
 | Planilha | `.sheet.json` | abas de células com valores e fórmulas, calculadas pelo Hark |
 | Quadro branco | `.board.json` | notas, grupos, setas e uma linha do tempo; o agente não escreve coordenadas |
 | Dashboard | `.dash.json` | painéis sobre dados desta máquina: um csv, um arquivo sqlite, um comando |
@@ -29,7 +29,13 @@ Uma página html diz o que é com `<meta name="hark-kind" content="slides">`; se
 
 - **A coluna da árvore** lista todos os espaços e páginas. Clique em uma página para ler, arraste uma sobre outra para movê-la para baixo dela, `+` em uma linha cria um filho, `⋯` renomeia, muda o tipo ou remove (remover apaga o arquivo e seus filhos).
 - **A home de um espaço** é uma galeria: uma aba por tipo, blocos para criar uma página de cada, e um cartão por página com uma miniatura desenhada a partir do próprio arquivo.
-- **Uma página** abre com seu caminho, tipo, último toque e o chat em que nasceu (o chip abre esse chat). **Links**, o painel ao lado da página, lista o chat de origem, as páginas filhas e as citações.
+- **Uma página** tem uma barra só: o nome à esquerda, as ações como ícones à direita (comentários, levar para um chat, fonte, scripts, links, compartilhar). O nome é um menu: onde a página está, o tipo e o último toque, o arquivo, o chat em que nasceu e "mostrar o arquivo". **Links**, o painel ao lado da página, lista o chat de origem, as páginas filhas e as citações.
+
+## Um design, percorrido como um mapa
+
+Arrastar move a tela (com a mão, ou segurando Espaço), a rolagem move, e a pinça ou ⌘ + rolagem dá zoom onde está o ponteiro, de 5% a 400%. O canto tem −, +, o zoom (um clique encaixa tudo na tela) e 1:1.
+
+Um design pode ter várias telas em um arquivo só. Cada seção marcada, `<section data-artboard="Nome">`, é uma prancha no tamanho do design, ou no seu próprio com `data-size="390x844"`. O Hark põe todas lado a lado, cada uma sob o seu nome; um clique no nome abre aquela prancha sozinha, onde ela é editada e marcada, com setas para a próxima. O arquivo continua abrindo em qualquer navegador e versionando como texto.
 
 ## Como os agentes escrevem páginas
 

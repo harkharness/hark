@@ -13,6 +13,8 @@ banner:
 
 A comment that names `@hark` is a request. "Send to hark" checks itself, the chat the page was born in is the default (any recent chat, Hark's chat or a new one can be picked), and the request goes as a message naming the page's link, the anchor and your words. When that chat writes the page, the comment reads "answered by hark" and the page shows the agent's version with accept and undo, as always. Plain comments stay yours and never enter a chat.
 
-## The markup bar
+## The palette
 
-On a deck, a design or an html document the comments column brings a markup bar: select (a click on a text anchors to it), pen, rectangle and text draw over the page, and the mark is the anchor, in page pixels, on the slide it sits on, with the words under it named. Open marks stay drawn over the page, numbered like their comments.
+A palette floats under a deck, a design or an html document: select, the hand (designs only), pen, rectangle, text, the comments, and **Talk**. Pen, rectangle and text draw a mark and open the comments column: the mark is the anchor, in page pixels, on the slide or the artboard it sits on, with the words under it named. Marks are notes for the agent and never change the page. Open marks stay drawn over the page, numbered like their comments.
+
+**Talk** puts the page's link, and what is marked on it, in the field of the chat beside the page; in the full artifacts view it asks which chat.

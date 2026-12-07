@@ -17,7 +17,7 @@ banner:
 |---|---|---|
 | Document | `.md` | markdown, rendered as a reading column |
 | Deck | `.html` | a run of slides on a 1280×720 stage, with Hark's pager, filmstrip, arrow keys and present mode |
-| Design | `.html` | a canvas at its own size on a board Hark zooms and pans |
+| Design | `.html` | one or several artboards at their own size on a board walked like a map |
 | Spreadsheet | `.sheet.json` | tabs of cells with values and formulas, computed by Hark |
 | Whiteboard | `.board.json` | notes, groups, arrows and a timeline; the agent writes no coordinates |
 | Dashboard | `.dash.json` | panels over data on this machine: a csv, a sqlite file, a command |
@@ -28,7 +28,13 @@ An html page says what it is with `<meta name="hark-kind" content="slides">`; wi
 
 - **The tree column** lists every space and page. Click a page to read it, drag one onto another to move it under it, `+` on a row makes a child, `⋯` renames, changes the kind or removes (removing deletes the file and its children).
 - **The home of a space** is a gallery: a tab per kind, tiles to create a page of each, and a card per page with a thumbnail drawn from the file itself.
-- **A page** opens with its breadcrumb, kind, last touch and the chat it was born in (the chip opens that chat). **Links**, the panel beside the page, lists the origin chat, child pages and citations.
+- **A page** has one bar: its name on the left, its actions as icons on the right (comments, take to a chat, source, scripts, links, share). The name is a menu: where the page sits, its kind and last touch, its file, the chat it was born in and "show the file". **Links**, the panel beside the page, lists the origin chat, child pages and citations.
+
+## A design, walked like a map
+
+A drag moves the canvas (with the hand, or holding Space), a scroll moves it, and a pinch or ⌘ + scroll zooms at the pointer, from 5% to 400%. The corner has −, +, the zoom (a click fits everything on screen) and 1:1.
+
+A design may hold several screens in one file. Each marked section, `<section data-artboard="Name">`, is an artboard at the design's size, or at its own with `data-size="390x844"`. Hark lays them side by side, each under its name; a click on a name opens that artboard alone, where it is edited and marked, with arrows to the next. The file still opens in any browser and versions as text.
 
 ## How agents write pages
 

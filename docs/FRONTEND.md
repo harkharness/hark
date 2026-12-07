@@ -70,6 +70,12 @@ src/
                       panel keeps glued to its body (browser_* commands)
     Artifacts.tsx     the documentation tree, a space's home, the open page
                       (html in a sandboxed frame) and the Links rail panel
+    PageBar.tsx       a page's one-row bar (the name is a menu) and the
+                      palette floating under it (tools, comments, Talk)
+    CanvasView.tsx    a design's canvas: drag, scroll, pinch, artboards
+                      side by side or one alone (lib/canvasView.ts is the
+                      gestures as arithmetic, lib/artboards.ts finds the
+                      marked sections; both pure)
     SessionPanel.tsx  the rail's session panel: environment, context,
                       outputs, costs
     Reader.tsx        read-only session history
