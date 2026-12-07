@@ -20,6 +20,9 @@ pub enum Anchor {
     /// A mark drawn over an html page (fase 14.3b): a rectangle in page
     /// pixels, a stroke (its points, the rectangle is its box) or a
     /// point (w = h = 0); the slide it sits on, and the words under it.
+    /// On a design `slide` counts its artboards and `board` names the one
+    /// the mark is on: a request says "da prancha «Lista»", since "slide
+    /// 2" would send the agent looking for a deck.
     Region {
         x: f64,
         y: f64,
@@ -27,6 +30,8 @@ pub enum Anchor {
         h: f64,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         slide: Option<usize>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        board: Option<String>,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         points: Option<Vec<[f64; 2]>>,
         #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -176,7 +181,7 @@ pub fn anchor_label(anchor: &Anchor) -> String {
             let short: String = text.split_whitespace().collect::<Vec<_>>().join(" ").chars().take(120).collect();
             format!("o trecho «{short}»")
         }
-        Anchor::Region { x, y, w, h, slide, points, over } => {
+        Anchor::Region { x, y, w, h, slide, board, points, over } => {
             let shape = if points.as_ref().is_some_and(|p| p.len() > 1) {
                 format!("o traço em ({}, {}), {}×{} px", x.round(), y.round(), w.round(), h.round())
             } else if *w < 1.0 && *h < 1.0 {
@@ -184,7 +189,10 @@ pub fn anchor_label(anchor: &Anchor) -> String {
             } else {
                 format!("a região em ({}, {}), {}×{} px", x.round(), y.round(), w.round(), h.round())
             };
-            let at = slide.map(|n| format!(" do slide {}", n + 1)).unwrap_or_default();
+            let at = match board.as_deref().map(str::trim).filter(|b| !b.is_empty()) {
+                Some(name) => format!(" da prancha «{}»", name.chars().take(80).collect::<String>()),
+                None => slide.map(|n| format!(" do slide {}", n + 1)).unwrap_or_default(),
+            };
             let on = over
                 .as_ref()
                 .map(|o| o.split_whitespace().collect::<Vec<_>>().join(" "))
@@ -259,12 +267,21 @@ mod tests {
         assert_eq!(anchor_label(&Anchor::Page), "a página inteira");
         // A mark over the page (14.3b): the shape, the slide, the words under it.
         assert_eq!(
-            anchor_label(&Anchor::Region { x: 120.4, y: 80.0, w: 300.0, h: 48.0, slide: Some(1), points: None, over: Some("  Billing v2 ".into()) }),
+            anchor_label(&Anchor::Region { x: 120.4, y: 80.0, w: 300.0, h: 48.0, slide: Some(1), board: None, points: None, over: Some("  Billing v2 ".into()) }),
             "a região em (120, 80), 300×48 px do slide 2, sobre «Billing v2»"
         );
-        assert_eq!(anchor_label(&Anchor::Region { x: 10.0, y: 10.0, w: 0.0, h: 0.0, slide: None, points: None, over: None }), "o ponto (10, 10)");
-        assert!(anchor_label(&Anchor::Region { x: 10.0, y: 10.0, w: 40.0, h: 20.0, slide: None, points: Some(vec![[10.0, 10.0], [50.0, 30.0]]), over: None }).starts_with("o traço em"));
-        let c = Comment { id: "c1".into(), at: NOW.into(), text: "@hark alinha isto".into(), anchor: Anchor::Region { x: 1.0, y: 2.0, w: 3.0, h: 4.0, slide: Some(0), points: None, over: Some("título".into()) }, resolved: false, sent: None, answered_at: None };
+        assert_eq!(anchor_label(&Anchor::Region { x: 10.0, y: 10.0, w: 0.0, h: 0.0, slide: None, board: None, points: None, over: None }), "o ponto (10, 10)");
+        // On a design the sheet is an artboard, by its name: "slide 2"
+        // would send the agent looking for a deck.
+        assert_eq!(
+            anchor_label(&Anchor::Region { x: 10.0, y: 20.0, w: 30.0, h: 40.0, slide: Some(1), board: Some("Lista de faturas".into()), points: None, over: None }),
+            "a região em (10, 20), 30×40 px da prancha «Lista de faturas»"
+        );
+        // An anchor written before artboards had names reads as before.
+        let old: Anchor = serde_json::from_str(r#"{"kind":"region","x":1,"y":2,"w":3,"h":4,"slide":0}"#).unwrap();
+        assert_eq!(anchor_label(&old), "a região em (1, 2), 3×4 px do slide 1");
+        assert!(anchor_label(&Anchor::Region { x: 10.0, y: 10.0, w: 40.0, h: 20.0, slide: None, board: None, points: Some(vec![[10.0, 10.0], [50.0, 30.0]]), over: None }).starts_with("o traço em"));
+        let c = Comment { id: "c1".into(), at: NOW.into(), text: "@hark alinha isto".into(), anchor: Anchor::Region { x: 1.0, y: 2.0, w: 3.0, h: 4.0, slide: Some(0), board: None, points: None, over: Some("título".into()) }, resolved: false, sent: None, answered_at: None };
         let text = request_text("hark://artifacts/t/deck", "Deck", &c);
         assert!(text.contains("do slide 1, sobre «título»: alinha isto"), "{text}");
         let again: Thread = serde_json::from_str(&to_json(&Thread { comments: vec![c.clone()] })).unwrap();

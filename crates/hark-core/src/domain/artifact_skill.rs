@@ -74,10 +74,16 @@ forma tanto quanto no conteúdo:
   **Apresentação**: cada slide é um `<section>` direto no `<body>`,
   desenhado para 1280×720; não escreva paginador, nem teclas, nem
   contador: o Hark põe o palco, as setas, as miniaturas e o modo
-  apresentar. **Design**: uma tela só, com o tamanho dito em
+  apresentar. **Design**: o tamanho da tela vai em
   `<meta name="hark-canvas" content="1440x900">`; o Hark dá o zoom e o
-  arrasto. A página roda num iframe isolado, sem acesso ao Hark; um
-  documento html abre com scripts desligados.
+  arrasto. Um design com mais de uma tela (os passos de um fluxo, as
+  variações de um componente, celular e desktop) continua um arquivo só:
+  cada tela é um `<section data-artboard="Nome">`, filhos diretos do `<body>`,
+  cada um desenhado no tamanho do canvas; uma tela de outro tamanho diz
+  o seu, `data-size="390x844"`. O Hark mostra todas lado a lado, cada
+  uma sob o seu nome, e abre uma por vez para editar e comentar; não
+  escreva navegação entre elas. A página roda num iframe isolado, sem
+  acesso ao Hark; um documento html abre com scripts desligados.
 - Em qualquer formato: o título da página é o que a árvore mostra —
   escolha um que diga o assunto ("Home do workspace", "ADR 004: janela
   única"), não a ação ("atualizar artefato").
@@ -263,6 +269,15 @@ mod tests {
         // The variable is the folder itself: no space name under it.
         assert!(md.contains("$HARK_PROJECT_PAGES_DIR/<slug>.md"), "{md}");
         assert!(md.contains("docs/hark"), "the folder is named, so a path in a reply makes sense: {md}");
+    }
+
+    #[test]
+    fn the_skill_says_how_a_design_lays_out_several_screens() {
+        let md = skill_md("/Users/x/.hark/artifacts");
+        // One file, each screen marked: the canvas shows them side by side.
+        assert!(md.contains("data-artboard=\"Nome\""), "the mark, with its name: {md}");
+        assert!(md.contains("data-size=\"390x844\""), "a screen of another size says so: {md}");
+        assert!(md.contains("filhos diretos do `<body>`"), "where the marked sections sit: {md}");
     }
 
     #[test]

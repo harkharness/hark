@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { applyTextEdit, canvasSize, deckDocument, editableDocument, fitZoom, hasOwnScript, slideCount } from "./artifactView";
+import { applyTextEdit, canvasDocument, canvasSize, deckDocument, editableDocument, fitZoom, hasOwnScript, slideCount } from "./artifactView";
 
 const plainDeck = `<!doctype html><html><head><meta name="hark-kind" content="slides"><style>section{min-height:100vh}</style></head>
 <body><section><h1>One</h1></section><section><h2>Two</h2></section><section><h2>Three</h2></section></body></html>`;
@@ -71,5 +71,21 @@ describe("a page's text edited in place (fase 14.2)", () => {
     // The element serialised differently from the file (quotes): the inner text is the fallback.
     const quoted = `<html><body><h2 class='x'>Only here</h2></body></html>`;
     expect(applyTextEdit(quoted, [{ before: '<h2 class="x">Only here</h2>', after: '<h2 class="x">Here</h2>' }, { before: "Only here", after: "Here" }])).toBe(quoted.replace("Only here", "Here"));
+  });
+});
+
+describe("canvasDocument", () => {
+  // Over a frame the wheel never reaches the window: a design's frame
+  // hands it up, so the canvas can be walked with the pointer on the page.
+  it("is the editable page that also hands its wheel to the canvas", () => {
+    const doc = canvasDocument("<html><body><h1>x</h1></body></html>");
+    expect(doc).toContain("hark-edit");
+    expect(doc).toContain("hark: 'wheel'");
+    expect(doc.indexOf("hark-wheel")).toBeLessThan(doc.indexOf("</body>"));
+  });
+
+  it("a document that scrolls keeps its own wheel", () => {
+    expect(editableDocument("<html><body><p>x</p></body></html>")).not.toContain("hark: 'wheel'");
+    expect(deckDocument("<html><body><section>a</section></body></html>")).not.toContain("hark: 'wheel'");
   });
 });

@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { BarChart3, ChevronDown, ChevronLeft, ChevronRight, Code2, Copy, Download, ExternalLink, FileText, FolderOpen, Link2, Maximize2, MessageSquare, Minimize2, MoreVertical, Palette, Plus, Presentation, Search, Share2, ShieldCheck, ShieldOff, Sparkles, StickyNote, Table2, User } from "lucide-react";
 import * as ipc from "../lib/ipc";
-import { STAGE_H, STAGE_W, ZOOMS, applyTextEdit, canvasSize, deckDocument, editableDocument, fitZoom, hasOwnScript, slideCount } from "../lib/artifactView";
+import { STAGE_H, STAGE_W, applyTextEdit, canvasDocument, canvasSize, deckDocument, editableDocument, fitZoom, hasOwnScript, slideCount } from "../lib/artifactView";
 import { t } from "../lib/i18n";
 import { childrenOf, crumbOf, kindCounts, recents, rows } from "../lib/artifacts";
 import FileViewer from "./FileViewer";
@@ -18,8 +18,10 @@ import { ARTIFACT_KINDS, type ArtifactKind, type ArtifactNode, type ArtifactPage
 import { destinations, type Destination, type RecentChat } from "../lib/takeTo";
 import Comments from "./Comments";
 import { ThumbBoard, ThumbDash, ThumbDoc, ThumbSheet } from "./Thumbs";
-import MarkLayer, { MarkBar, type Mark, type MarkTool, type RegionAnchor } from "./MarkLayer";
-import { sameAnchor } from "../lib/comments";
+import MarkLayer, { type Mark, type RegionAnchor } from "./MarkLayer";
+import { anchorLabel, sameAnchor } from "../lib/comments";
+import CanvasView, { type CanvasTool } from "./CanvasView";
+import PageBar, { Palette as ToolPalette } from "./PageBar";
 import { KIND_ICON } from "./kindIcon";
 
 /** An html page that brought no style of its own gets the reading base:
@@ -767,82 +769,6 @@ function Stage({
 }
 
 /**
- * Hark's canvas for a design: the page at its own size (meta hark-canvas,
- * 1440×900 by default) on a dotted board, zoomed from a pill (fit, 25%…
- * 200%) or Cmd+wheel, panned by dragging the board. The page is only
- * the artwork.
- */
-function CanvasViewer({ title, html, scripts, frameRef, overlay }: { title: string; html: string; scripts: boolean; frameRef?: React.RefObject<HTMLIFrameElement>; overlay?: (size: { w: number; h: number }) => ReactNode }) {
-  const size = useMemo(() => canvasSize(html), [html]);
-  const ref = useRef<HTMLDivElement>(null);
-  const [zoom, setZoom] = useState<number | null>(null); // null = fit
-  const [room, setRoom] = useState({ w: 0, h: 0 });
-  const [pan, setPan] = useState({ x: 0, y: 0 });
-  const drag = useRef<{ x: number; y: number; px: number; py: number } | null>(null);
-  useEffect(() => {
-    const el = ref.current;
-    if (!el) return;
-    const measure = () => {
-      const r = el.getBoundingClientRect();
-      setRoom({ w: r.width, h: r.height });
-    };
-    measure();
-    const ro = new ResizeObserver(measure);
-    ro.observe(el);
-    return () => ro.disconnect();
-  }, []);
-  const z = zoom ?? fitZoom(room.w - 24, room.h - 24, size.w, size.h);
-  return (
-    <div className="art-canvas">
-      <div className="art-canvas-bar">
-        <span className="mono dim">
-          {size.w}×{size.h}
-        </span>
-        <span className="grow" />
-        <button className={`pill-btn ${zoom == null ? "on" : ""}`} onClick={() => { setZoom(null); setPan({ x: 0, y: 0 }); }}>
-          {t("canvas_fit")}
-        </button>
-        {ZOOMS.map((v) => (
-          <button key={v} className={`pill-btn ${zoom === v ? "on" : ""}`} onClick={() => setZoom(v)}>
-            {Math.round(v * 100)}%
-          </button>
-        ))}
-      </div>
-      <div
-        className="art-canvas-board"
-        ref={ref}
-        onMouseDown={(e) => {
-          if ((e.target as HTMLElement).closest?.(".mark-layer.drawing")) return;
-          drag.current = { x: e.clientX, y: e.clientY, px: pan.x, py: pan.y };
-        }}
-        onMouseMove={(e) => {
-          const d = drag.current;
-          if (!d) return;
-          setPan({ x: d.px + (e.clientX - d.x), y: d.py + (e.clientY - d.y) });
-        }}
-        onMouseUp={() => {
-          drag.current = null;
-        }}
-        onMouseLeave={() => {
-          drag.current = null;
-        }}
-        onWheel={(e) => {
-          if (!e.metaKey && !e.ctrlKey) return;
-          e.preventDefault();
-          const next = Math.min(4, Math.max(0.1, z * (e.deltaY < 0 ? 1.1 : 0.9)));
-          setZoom(Number(next.toFixed(2)));
-        }}
-      >
-        <div className="art-canvas-sheet" style={{ width: size.w, height: size.h, transform: `translate(calc(-50% + ${pan.x}px), calc(-50% + ${pan.y}px)) scale(${z})` }}>
-          <iframe ref={frameRef} className="art-canvas-frame" title={title} sandbox={scripts ? "allow-scripts" : ""} srcDoc={html} style={{ width: size.w, height: size.h }} />
-          {overlay?.(size)}
-        </div>
-      </div>
-    </div>
-  );
-}
-
-/**
  * A card's picture is the page itself, at scale (round "miniaturas"):
  * an html deck through Hark's deck runtime on its first slide, a design
  * in its frame, and the json kinds and documents drawn by Hark from
@@ -910,12 +836,16 @@ function Page({
   onSaved,
   onTakeTo,
   onSendTo,
+  onTalk,
   recentChats,
   compact = false,
 }: {
   page: ArtifactPage;
   tree: ArtifactTree;
   space: string;
+  /** "Talk": the page's link, and what is marked on it, go to the field
+   *  of the chat beside the page. Absent where there is none. */
+  onTalk?: (text: string) => void;
   /** In the rail beside a chat: the crumb is the title, no links column,
    *  no child-making — the full view is one click away. */
   compact?: boolean;
@@ -954,8 +884,22 @@ function Page({
   const onAnchor = (a: CommentAnchor | null) => setAnchor(a ?? { kind: "page" });
   // Marks over an html page (fase 14.3b): the tool, the slide on screen,
   // the frame to ask what sits under a mark, and a nudge to the bubble.
-  const [tool, setTool] = useState<MarkTool>("select");
+  const [tool, setTool] = useState<CanvasTool>("select");
   const [slide, setSlide] = useState(0);
+  /** The artboard of a design open alone: where a mark is drawn. */
+  const [board, setBoard] = useState<{ i: number; name: string } | null>(null);
+  /** Pen, rectangle and text draw a mark; select and the hand do not. */
+  const drawing = tool === "pen" || tool === "rect" || tool === "text";
+  const marksOn = commenting || drawing;
+  const pickTool = (k: CanvasTool) => {
+    setTool(k);
+    // A mark is the anchor of a comment: drawing one opens the column.
+    if (k === "pen" || k === "rect" || k === "text") setCommenting(true);
+  };
+  const toggleComments = () => {
+    if (commenting && drawing) setTool("select");
+    setCommenting((v) => !v);
+  };
   const [focusNonce, setFocusNonce] = useState(0);
   const frameRef = useRef<HTMLIFrameElement>(null!);
   const regionMarks: Mark[] = comments
@@ -980,22 +924,24 @@ function Page({
     });
   const onMark = async (a: RegionAnchor) => {
     const over = await probe(a.x + a.w / 2, a.y + a.h / 2);
-    setAnchor({ ...a, over: over || null });
+    setAnchor({ ...a, board: board?.name ?? null, over: over || null });
     setFocusNonce((n) => n + 1);
   };
   const markLayer = (w: number, h: number) =>
-    commenting ? (
-      <MarkLayer w={w} h={h} tool={tool} marks={regionMarks} slide={node.kind === "slides" ? slide : null} onMark={(a) => void onMark(a)} onPick={(m) => setAnchor(m.anchor)} pending={anchor.kind === "region" ? anchor : null} />
+    marksOn ? (
+      <MarkLayer w={w} h={h} tool={drawing ? tool : "select"} marks={regionMarks} slide={node.kind === "slides" ? slide : (board?.i ?? null)} onMark={(a) => void onMark(a)} onPick={(m) => setAnchor(m.anchor)} pending={anchor.kind === "region" ? anchor : null} />
     ) : null;
   useEffect(() => {
-    if (!commenting) setTool("select");
-  }, [commenting]);
-  useEffect(() => {
-    if (!commenting || tool === "select") return;
+    if (tool === "select") return;
     const onKey = (e: KeyboardEvent) => e.key === "Escape" && setTool("select");
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [commenting, tool]);
+  }, [tool]);
+  // Another page starts with the pointer in hand.
+  useEffect(() => {
+    setTool("select");
+    setBoard(null);
+  }, [space, node.id]);
   // A passage selected in a rendered document (or quoted by a frame).
   useEffect(() => {
     if (!commenting) return;
@@ -1118,81 +1064,53 @@ function Page({
   );
   return (
     <div className="art-page">
-      <div className="art-page-head">
-        <div className="art-crumb">
-          <span className="art-dot" style={colour ? { background: colour } : undefined} />
-          <b>{space}</b>
-          {!compact && crumbs.map((c, i) => (
-            <span key={i} className="art-crumb-seg">
-              <ChevronRight size={10} /> {c}
-            </span>
-          ))}
-          <span className="art-crumb-seg">
-            <ChevronRight size={10} /> <b>{node.title}</b>
-          </span>
-        </div>
-        <span className="art-actions">
-          {(html || node.kind === "sheet" || node.kind === "data" || node.kind === "board") && (
-            <>
-              <button className={`pill-btn ${source ? "on" : ""}`} onClick={onSource} title={t("art_source_hint")}>
-                <Code2 size={11} /> {t("art_source")}
-              </button>
-              {!source && html && (
-                <button className={`pill-btn ${scripts ? "warn" : ""}`} onClick={onScripts} title={t("art_scripts_hint")}>
-                  {scripts ? <ShieldOff size={11} /> : <ShieldCheck size={11} />} {scripts ? t("art_scripts_on") : t("art_scripts_off")}
-                </button>
-              )}
-            </>
-          )}
-          <button className={`pill-btn ${commenting ? "on" : ""}`} onClick={() => setCommenting((v) => !v)} title={t("cm_btn_hint")}>
-            <MessageSquare size={11} /> {t("cm_btn")}
-            {comments.some((c) => !c.resolved) && <span className="cm-count">{comments.filter((c) => !c.resolved).length}</span>}
-          </button>
-          <span className="share-anchor">
-            <button className={`pill-btn ${takeOpen ? "on" : ""}`} onClick={() => setTakeOpen(!takeOpen)} title={t("art_take_to_hint")}>
-              <MessageSquare size={11} /> {t("art_take_to")}
-            </button>
-            {takeOpen && <SharePopover title={t("art_take_title")} rows={takeRows} onClose={() => setTakeOpen(false)} soon={false} />}
-          </span>
-          {!compact && (
-            <button className={`pill-btn ${linksOn ? "on" : ""}`} onClick={onToggleLinks} title={t("art_links_hint")}>
-              <Link2 size={11} /> {t("art_links")}
-            </button>
-          )}
-          <span className="share-anchor">
-            <button className={`pill-btn ${shareOpen ? "on" : ""}`} onClick={() => setShareOpen((o) => !o)} title={t("share_title")}>
-              <Share2 size={11} /> {t("share_btn")}
-            </button>
-            {shareOpen && <SharePopover title={node.title} rows={shareRows} onClose={() => setShareOpen(false)} />}
-          </span>
-          <button className="pill-btn" onClick={() => void ipc.openExternal(page.abs).catch(() => {})} title={page.abs}>
-            <ExternalLink size={11} />
-          </button>
-        </span>
-      </div>
-      <div className="art-meta">
-        <Icon size={12} className={`art-kind ${node.kind}`} /> {kindLabel(node.kind)} · {t("art_edited", { when: ago(node.updated_at) })}
-        {node.origin?.task && (
-          <>
-            {" · "}
-            <button className="art-origin" onClick={() => onOpenTask(node.origin!.task!, node.origin?.session_id ?? undefined)} title={t("art_origin_hint")}>
-              {t("art_born_in")} <span className="art-dot" style={colour ? { background: colour } : undefined} /> {node.origin.task}
-            </button>
-          </>
-        )}
-        {" · "}
-        <span className="mono">{node.path}</span>
-        {html && !source && (
-          <>
-            {" · "}
-            <span className={inPlace ? "art-inplace on" : "art-inplace dim"}>{inPlace ?? (scripts ? t("art_inplace_hint") : t("art_inplace_needs_scripts"))}</span>
-          </>
-        )}
-      </div>
+      <PageBar
+        node={node}
+        space={space}
+        crumbs={compact ? [] : crumbs}
+        colour={colour}
+        abs={page.abs}
+        compact={compact}
+        html={html}
+        source={source}
+        scripts={scripts}
+        commenting={commenting}
+        openComments={comments.filter((c) => !c.resolved).length}
+        linksOn={linksOn}
+        status={inPlace}
+        about={`${kindLabel(node.kind)} · ${t("art_edited", { when: ago(node.updated_at) })}`}
+        hint={html && !source ? (scripts ? t("art_inplace_hint") : t("art_inplace_needs_scripts")) : undefined}
+        canSource={html || node.kind === "sheet" || node.kind === "data" || node.kind === "board"}
+        onSource={onSource}
+        onScripts={onScripts}
+        onComments={toggleComments}
+        onTake={() => setTakeOpen(!takeOpen)}
+        onShare={() => setShareOpen((o) => !o)}
+        onLinks={onToggleLinks}
+        onOpenTask={onOpenTask}
+        onReveal={() => void ipc.revealPath(page.abs).catch(() => {})}
+        takeSlot={takeOpen && <SharePopover title={t("art_take_title")} rows={takeRows} onClose={() => setTakeOpen(false)} soon={false} />}
+        shareSlot={shareOpen && <SharePopover title={node.title} rows={shareRows} onClose={() => setShareOpen(false)} />}
+      />
       <div className={`art-main ${commenting ? "with-comments" : ""}`}>
-      <div className="art-body">
-        {commenting && html && !source && <MarkBar tool={tool} onTool={setTool} onClose={() => setCommenting(false)} />}
-        {commenting && html && !source && tool !== "select" && <div className="mark-on dim">{t("mk_on")}</div>}
+      <div className={`art-body kind-${node.kind}`}>
+        {html && !source && (
+          <ToolPalette
+            tool={tool}
+            // Only a canvas is moved by hand: a deck fills its stage, a document scrolls.
+            tools={node.kind === "design" ? ["select", "hand", "pen", "rect", "text"] : ["select", "pen", "rect", "text"]}
+            onTool={pickTool}
+            commenting={commenting}
+            openComments={comments.filter((c) => !c.resolved).length}
+            onComments={toggleComments}
+            onTalk={() => {
+              // What is marked rides before the link, in words.
+              const said = anchor.kind === "page" ? "" : `${anchorLabel(anchor)}\n`;
+              if (onTalk) onTalk(`${said}${link} `);
+              else setTakeOpen(true, said.trim() || undefined);
+            }}
+          />
+        )}
         {node.kind === "sheet" && !source ? (
           <SheetView space={space} id={node.id} onChanged={onSaved} onAnchor={onAnchor} marks={marks} />
         ) : node.kind === "data" && !source ? (
@@ -1202,7 +1120,16 @@ function Page({
         ) : html && !source && node.kind === "slides" ? (
           <DeckViewer title={node.title} html={page.text} scripts={scripts} onStripPager={() => ipc.artifactStripPager(space, node.id).then(onSaved)} frameRef={frameRef} overlay={markLayer(STAGE_W, STAGE_H)} onSlide={setSlide} />
         ) : html && !source && node.kind === "design" ? (
-          <CanvasViewer title={node.title} html={scripts ? editableDocument(withBaseStyle(page.text)) : withBaseStyle(page.text)} scripts={scripts} frameRef={frameRef} overlay={(size) => markLayer(size.w, size.h)} />
+          <CanvasView
+            title={node.title}
+            html={page.text}
+            scripts={scripts}
+            tool={tool}
+            frameRef={frameRef}
+            prepare={(doc) => (scripts ? canvasDocument(withBaseStyle(doc)) : withBaseStyle(doc))}
+            overlay={(size) => markLayer(size.w, size.h)}
+            onBoard={(i, name) => setBoard(i == null || name == null ? null : { i, name })}
+          />
         ) : html && !source ? (
           <div className="art-frame-wrap">
             <iframe
@@ -1212,7 +1139,7 @@ function Page({
               sandbox={scripts ? "allow-scripts" : ""}
               srcDoc={scripts ? editableDocument(withBaseStyle(page.text)) : withBaseStyle(page.text)}
             />
-            {commenting && <div className="art-frame-marks">{markLayer(1200, 1600)}</div>}
+            {marksOn && <div className="art-frame-marks">{markLayer(1200, 1600)}</div>}
           </div>
         ) : (
           <FileViewer file={{ abs: page.abs, rel: node.path, project: { name: space, path: "" } }} io={io} />
@@ -1269,9 +1196,12 @@ export function ArtifactPane({
   onOpenTask,
   onTakeTo,
   onSendTo,
+  onTalk,
   recentChats = [],
 }: {
   sel: { space: string; id: string };
+  /** "Talk" on a page: its link goes to the field of the chat beside it. */
+  onTalk?: (text: string) => void;
   /** A page named inside the page (a child, a linked doc) replaces it. */
   onSel: (sel: { space: string; id: string }) => void;
   tick: number;
@@ -1342,6 +1272,7 @@ export function ArtifactPane({
           onSaved={() => setReload((n) => n + 1)}
           onTakeTo={(dest, extra) => onTakeTo(page, sel.space, dest, extra)}
           onSendTo={onSendTo}
+          onTalk={onTalk}
           recentChats={recentChats}
         />
       ) : (

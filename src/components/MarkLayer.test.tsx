@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render } from "@testing-library/react";
-import MarkLayer, { MarkBar, boxOf, type Mark } from "./MarkLayer";
+import MarkLayer, { boxOf, type Mark } from "./MarkLayer";
 import { t } from "../lib/i18n";
 
 afterEach(cleanup);
@@ -54,15 +54,5 @@ describe("the markup layer over a page", () => {
     fireEvent.mouseDown(svg, { clientX: 100, clientY: 100 });
     expect(onMark).toHaveBeenLastCalledWith({ kind: "region", slide: null, x: 200, y: 200, w: 0, h: 0 });
     expect(boxOf([[1, 2], [5, 9]])).toEqual({ x: 1, y: 2, w: 4, h: 7 });
-  });
-
-  it("the bar names its tools and closes", () => {
-    const onTool = vi.fn();
-    const onClose = vi.fn();
-    const { getByLabelText } = render(<MarkBar tool="select" onTool={onTool} onClose={onClose} />);
-    fireEvent.click(getByLabelText(t("mk_rect")));
-    expect(onTool).toHaveBeenCalledWith("rect");
-    fireEvent.click(getByLabelText(t("mk_close")));
-    expect(onClose).toHaveBeenCalled();
   });
 });

@@ -1,32 +1,10 @@
 import { useRef, useState } from "react";
-import { MousePointer2, Pencil, Square, Type, X } from "lucide-react";
 import { t } from "../lib/i18n";
 import type { CommentAnchor } from "../types";
 
 export type MarkTool = "select" | "pen" | "rect" | "text";
 export type RegionAnchor = Extract<CommentAnchor, { kind: "region" }>;
 export type Mark = { id: string; anchor: RegionAnchor; n: number };
-
-/** The markup bar (fase 14.3b): select, pen, rectangle, text, close. */
-export function MarkBar({ tool, onTool, onClose }: { tool: MarkTool; onTool: (t: MarkTool) => void; onClose: () => void }) {
-  const btn = (k: MarkTool, icon: React.ReactNode, label: string, hint: string) => (
-    <button className={`mark-btn ${tool === k ? "on" : ""}`} title={`${label} · ${hint}`} aria-label={label} onClick={() => onTool(k)}>
-      {icon}
-    </button>
-  );
-  return (
-    <div className="mark-bar" role="toolbar">
-      {btn("select", <MousePointer2 size={14} />, t("mk_select"), t("mk_select_hint"))}
-      {btn("pen", <Pencil size={14} />, t("mk_pen"), t("mk_pen_hint"))}
-      {btn("rect", <Square size={14} />, t("mk_rect"), t("mk_rect_hint"))}
-      {btn("text", <Type size={14} />, t("mk_text"), t("mk_text_hint"))}
-      <span className="mark-sep" />
-      <button className="mark-btn" title={t("mk_close")} aria-label={t("mk_close")} onClick={onClose}>
-        <X size={14} />
-      </button>
-    </div>
-  );
-}
 
 /** A stroke's box: the rectangle that holds every point. */
 export function boxOf(points: [number, number][]): { x: number; y: number; w: number; h: number } {

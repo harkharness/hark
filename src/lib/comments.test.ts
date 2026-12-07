@@ -20,6 +20,10 @@ describe("a comment's mention and its anchor", () => {
       `${t("cm_anchor_region", { x: "120", y: "80", w: "300", h: "48" })}${t("cm_anchor_region_slide", { n: 2 })}${t("cm_anchor_over", { q: "Billing v2" })}`,
     );
     expect(anchorLabel({ kind: "region", x: 10, y: 10, w: 0, h: 0 })).toBe(t("cm_anchor_point", { x: "10", y: "10" }));
+    // On a design the sheet is an artboard, said by its name: "slide 2" would send the agent to a deck.
+    const onBoard = anchorLabel({ kind: "region", x: 10, y: 20, w: 30, h: 40, slide: 1, board: "Lista de faturas" });
+    expect(onBoard).toContain(t("cm_anchor_region_board", { b: "Lista de faturas" }));
+    expect(onBoard).not.toContain(t("cm_anchor_region_slide", { n: 2 }));
     expect(sameAnchor({ kind: "region", x: 1, y: 2, w: 3, h: 4, slide: 0 }, { kind: "region", x: 1, y: 2, w: 3, h: 4, slide: 0 })).toBe(true);
   });
 });

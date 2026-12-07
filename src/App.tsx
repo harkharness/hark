@@ -4087,6 +4087,8 @@ export default function App({
               onOpenTask={(title, sessionId) => void openTaskByTitle(title, sessionId)}
               onTakeTo={takePageTo}
               onSendTo={sendPageTo}
+              // The chat beside the page is the one on screen (decision D4).
+              onTalk={(text) => setComposerPrefill({ text, nonce: Date.now() })}
               recentChats={recentChats}
             />
           </div>

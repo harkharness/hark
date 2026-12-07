@@ -37,7 +37,7 @@ import type {
  * README and on the site are the real UI, not a drawing of it, and they
  * never carry a real project, session or name. Zero backend, zero tokens.
  *
- *   npm run dev → http://localhost:1420/?demo=home|task|board|docs|costs
+ *   npm run dev → http://localhost:1420/?demo=home|task|page|board|docs|costs
  */
 
 const scene = (): string | null => {
@@ -182,11 +182,12 @@ const TREES: Record<string, ArtifactTree> = {
       node("adr-004-one-window", "ADR 004: one window, every project", "decisions/adr-004-one-window.md", "doc", "decisions", 12, { session_id: "s-billing", task: "Billing endpoint v2" }),
       node("billing-v2-rollout", "Billing v2 · rollout deck", "billing-v2-rollout.html", "slides", null, 70, { session_id: "s-billing", task: "Billing endpoint v2" }),
       node("cells-design", "Cells · how a region is wired", "cells-design.html", "design", null, 240, { session_id: "s-keys", task: "Webhook signing keys: rotation plan" }),
+      node("keys-screens", "Signing keys · the three screens", "keys-screens.html", "design", null, 90, { session_id: "s-keys", task: "Webhook signing keys: rotation plan" }),
       node("infra-costs", "Infra costs by month", "infra-costs.sheet.json", "sheet", null, 25, { session_id: "s-billing", task: "Billing endpoint v2" }),
       node("usage", "Dashboard: webhook usage", "usage.dash.json", "data", null, 40, { session_id: "s-billing", task: "Billing endpoint v2" }),
       node("release-plan", "Release 0.11 plan", "release-plan.board.json", "board", null, 90),
     ],
-    order: { "": ["overview", "decisions", "billing-v2-rollout", "cells-design", "infra-costs", "usage", "release-plan"], decisions: ["adr-003-spend-ceiling", "adr-004-one-window"] },
+    order: { "": ["overview", "decisions", "billing-v2-rollout", "cells-design", "keys-screens", "infra-costs", "usage", "release-plan"], decisions: ["adr-003-spend-ceiling", "adr-004-one-window"] },
   },
   infra: {
     nodes: [
@@ -250,6 +251,12 @@ Postgres, one queue. Owned by the payments team; paged through infra.
 <div class="cell" style="left:820px;top:300px"><h3>mx · Mexico</h3><small>regional cell</small><p>Same shape as ph.</p></div>
 <div class="cell" style="left:1170px;top:300px"><h3>eu · Europe</h3><small>dedicated cell</small><p>Own writer, own keys.</p></div>
 <div class="cell" style="left:120px;top:560px;width:1350px;height:300px;background:#f6f6f6;border-color:#9aa3b2"><h3>What every cell carries</h3><p>Gateway, queue, a Postgres with its own keys, the metrics agent. Nothing crosses a cell but the control plane's replication.</p></div>
+</body></html>`,
+  "keys-screens": `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="hark-kind" content="design"><meta name="hark-canvas" content="1200x800"><title>Signing keys</title>
+<style>body{margin:0;font:15px/1.45 -apple-system,"Segoe UI",sans-serif;color:#1f2430;background:#fff}section{position:relative;width:1200px;height:800px;box-sizing:border-box;padding:56px 72px;background:#fff;overflow:hidden}section[data-size]{width:390px;height:844px;padding:44px 24px}h1{margin:0 0 6px;font-size:30px;letter-spacing:-.02em}p.lead{margin:0 0 28px;color:#5b6475}.row{display:flex;align-items:center;gap:16px;padding:16px 18px;border:1px solid #dfe3ea;border-radius:12px;margin-bottom:12px}.row b{flex:1}.tag{font-size:12px;padding:2px 9px;border-radius:999px;background:#e8f5ec;color:#1d7a3d}.tag.old{background:#fdf1dc;color:#9a6a12}.btn{display:inline-block;padding:10px 18px;border-radius:9px;background:#2f5fd1;color:#fff;font-weight:600}.btn.ghost{background:#eef1f6;color:#1f2430}.box{border:1px solid #dfe3ea;border-radius:14px;padding:26px;max-width:560px}.mono{font:13px ui-monospace,Menlo,monospace;background:#f3f5f9;padding:12px 14px;border-radius:9px;display:block;margin:14px 0 20px}</style></head>
+<body><section data-artboard="Keys"><h1>Signing keys</h1><p class="lead">Every delivery is signed with the newest key. The one before it still verifies for seven days.</p><div class="row"><b>whk_live_2026_11</b><span class="tag">signing</span><span>created 12 Nov</span></div><div class="row"><b>whk_live_2026_08</b><span class="tag old">verifies until 19 Nov</span><span>created 3 Aug</span></div><p><span class="btn">Rotate now</span></p></section>
+<section data-artboard="Rotate"><h1>Rotate the signing key</h1><p class="lead">Nothing breaks: receivers that check both keys keep working through the overlap.</p><div class="box"><b>New key</b><span class="mono">whk_live_2026_12 · shown once</span><b>Overlap</b><p>The current key keeps verifying for 7 days, then stops.</p><p><span class="btn">Rotate</span> <span class="btn ghost">Cancel</span></p></div></section>
+<section data-artboard="Phone" data-size="390x844"><h1>Signing keys</h1><p class="lead">Newest key signs. The one before verifies for seven days.</p><div class="row"><b>2026_11</b><span class="tag">signing</span></div><div class="row"><b>2026_08</b><span class="tag old">until 19 Nov</span></div><p><span class="btn">Rotate now</span></p></section>
 </body></html>`,
   "billing-v2-rollout": `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Billing v2 · rollout</title>
 <style>:root{color-scheme:light dark;--ink:#1f2430;--paper:#fff;--accent:#2f5fd1}@media(prefers-color-scheme:dark){:root{--ink:#d6dae3;--paper:#12151c;--accent:#7aa2f7}}body{margin:0;font:18px/1.5 -apple-system,"Segoe UI",sans-serif;color:var(--ink);background:var(--paper)}section{min-height:100vh;padding:8vh 10vw;box-sizing:border-box;border-bottom:1px solid rgba(128,128,128,.25)}h1{font-size:44px;margin:0 0 16px;letter-spacing:-.02em}h2{font-size:32px;margin:0 0 12px}.kicker{color:var(--accent);font-size:14px;letter-spacing:.08em;text-transform:uppercase}</style></head>
@@ -802,6 +809,8 @@ export function seedDemo(): void {
   try {
     // The chat on screen opens with its files beside it (lib/panelTabs).
     if (s === "task") localStorage.setItem("hark.panel.v1", JSON.stringify({ "Billing endpoint v2": { tabs: [{ kind: "files" }], active: "files", shown: true } }));
+    // Or with a page: a design in a tab, the chat that asks for changes beside it.
+    if (s === "page") localStorage.setItem("hark.panel.v1", JSON.stringify({ "Billing endpoint v2": { tabs: [{ kind: "page", space: "webhook-api", page: "keys-screens" }, { kind: "files" }], active: "page:webhook-api/keys-screens", shown: true } }));
     localStorage.setItem("hark.artifacts.open", JSON.stringify(["decisions", "runbooks"]));
   } catch {
     /* no storage */
@@ -820,6 +829,7 @@ export async function startDemo(): Promise<void> {
       demoEmit("hark", { kind: "hud_listen" });
       break;
     case "task":
+    case "page":
       demoEmit("hark", { kind: "focus_task", title: "Billing endpoint v2", session_id: "s-billing", project: P["webhook-api"] });
       await sleep(900);
       // The chat's own ledger: what this session has cost so far.

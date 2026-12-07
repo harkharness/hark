@@ -41,7 +41,8 @@ export function anchorLabel(a: CommentAnchor): string {
           : a.w < 1 && a.h < 1
             ? t("cm_anchor_point", { x: r(a.x), y: r(a.y) })
             : t("cm_anchor_region", { x: r(a.x), y: r(a.y), w: r(a.w), h: r(a.h) });
-      const slide = a.slide != null ? t("cm_anchor_region_slide", { n: a.slide + 1 }) : "";
+      // On a design the sheet is an artboard, said by its name.
+      const slide = a.board?.trim() ? t("cm_anchor_region_board", { b: a.board.trim() }) : a.slide != null ? t("cm_anchor_region_slide", { n: a.slide + 1 }) : "";
       const over = a.over?.trim() ? t("cm_anchor_over", { q: a.over.trim().split(/\s+/).join(" ").slice(0, 80) }) : "";
       return `${shape}${slide}${over}`;
     }

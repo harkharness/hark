@@ -154,6 +154,28 @@ export function editableDocument(html: string): string {
   return html + EDIT_RUNTIME;
 }
 
+/** Over a frame the wheel belongs to the frame: the window never hears
+ *  it. A design is not scrolled, it is walked, so its frame hands every
+ *  wheel up with where the pointer was, and the canvas moves or zooms. */
+const WHEEL_RUNTIME = `<script data-hark-wheel>
+(function () {
+  window.addEventListener('wheel', function (e) {
+    e.preventDefault();
+    parent.postMessage({ hark: 'wheel', dx: e.deltaX, dy: e.deltaY, zoom: e.ctrlKey || e.metaKey, x: e.clientX, y: e.clientY }, '*');
+  }, { passive: false });
+})();
+</script>`;
+
+/** The document a design's sheet loads with scripts on: editable in
+ *  place, and walked by the canvas even with the pointer on the page. A
+ *  document or a deck never gets this: a document scrolls by itself. */
+export function canvasDocument(html: string): string {
+  const at = html.search(/<\/body>/i);
+  const runtime = EDIT_RUNTIME + WHEEL_RUNTIME;
+  if (at >= 0) return html.slice(0, at) + runtime + html.slice(at);
+  return html + runtime;
+}
+
 /** The file after one in-place edit: `before` (the element's old inner
  *  html) must sit in the file exactly once, or the edit is refused (null)
  *  rather than placed on a guess. */
