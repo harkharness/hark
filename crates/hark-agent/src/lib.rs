@@ -211,6 +211,9 @@ pub enum AgentPhase {
     Thinking,
     /// Prose arriving.
     Writing,
+    /// A tool call arriving: its input is being written (a whole file,
+    /// when the tool writes one), and nothing has run yet.
+    Calling,
 }
 
 /// User's verdict on a permission request.

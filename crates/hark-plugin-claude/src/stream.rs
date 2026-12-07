@@ -108,7 +108,8 @@ fn parse_status(v: &Value) -> Option<ClaudeEvent> {
 
 /// Partial-message deltas, which is where a long turn spends its life:
 /// reasoning tokens arrive as `thinking_delta` for as long as the model
-/// thinks, and prose as `text_delta`. Content is deliberately dropped —
+/// thinks, prose as `text_delta`, and the input of a tool call (a whole
+/// file, when it writes one) as `input_json_delta`. Content is deliberately dropped —
 /// this is a heartbeat, and the full blocks arrive on their own lines.
 fn parse_stream_phase(v: &Value) -> Option<ClaudeEvent> {
     let event = v.get("event")?;
@@ -118,6 +119,7 @@ fn parse_stream_phase(v: &Value) -> Option<ClaudeEvent> {
     match event.get("delta")?.get("type")?.as_str()? {
         "thinking_delta" => Some(ClaudeEvent::Status(AgentPhase::Thinking)),
         "text_delta" => Some(ClaudeEvent::Status(AgentPhase::Writing)),
+        "input_json_delta" => Some(ClaudeEvent::Status(AgentPhase::Calling)),
         _ => None,
     }
 }
@@ -457,7 +459,24 @@ mod tests {
         );
     }
 
-    /// Nothing is invented from a partial stream: only the two deltas that
+    /// A page is written in one tool call whose input is the whole file:
+    /// most of a minute in which the turn neither thinks nor writes prose.
+    /// The stream says so the whole time, in `input_json_delta` events.
+    /// The shape is the Messages API's streaming event, which the CLI
+    /// forwards as it does the two above; this line was not captured from
+    /// a run.
+    #[test]
+    fn a_tool_call_being_written_is_a_phase_of_its_own() {
+        assert_eq!(
+            parse(
+                r#"{"type":"stream_event","event":{"type":"content_block_delta","index":1,
+                "delta":{"type":"input_json_delta","partial_json":"{\"file_path\": \"/x"}},"session_id":"ae17"}"#
+            ),
+            AgentEvent::Status(AgentPhase::Calling)
+        );
+    }
+
+    /// Nothing is invented from a partial stream: only the deltas that
     /// name a phase count, and an unknown status stays unknown.
     #[test]
     fn partial_stream_noise_stays_ignored() {

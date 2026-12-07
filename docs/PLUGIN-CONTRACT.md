@@ -20,7 +20,7 @@ Types every plugin speaks:
 
 | Type | Role |
 |---|---|
-| `AgentEvent` | The event stream: `ToolUse`, `AssistantText`, `ToolResult`, `Result(TurnResult)`, `PermissionRequest`, `SessionStarted`, `RateLimit`, `Spend(TurnSpend)` (the running turn's calls, tokens and estimated dollars, sent when they move — optional; the shell holds the per-turn ceiling from it), `Ignored` |
+| `AgentEvent` | The event stream: `ToolUse`, `AssistantText`, `ToolResult`, `Result(TurnResult)`, `PermissionRequest`, `SessionStarted`, `RateLimit`, `Spend(TurnSpend)` (the running turn's calls, tokens and estimated dollars, sent when they move — optional; the shell holds the per-turn ceiling from it), `Status(AgentPhase)` (what the turn is doing, stated as fact: `Requesting`, `Thinking`, `Writing`, and `Calling` while a tool call's input is still arriving — optional; the window's status line and the presence over a page read it), `Ignored` |
 | `TurnResult` | End of turn: `is_error`, `raw`, `reply` (raw JSON when a schema constrained the answer), `cost_usd: Option`, per-model `usage` (what the turn spent, every call added up), `context: Option<ContextReading>` (the last main-thread call's prompt: the context in use) |
 | `ModelUsage` / `TokenUsage` | The ledger's raw material; USD optional, tokens not |
 | `SessionEvent` | Neutral history facts (`UserPrompt`, `AssistantUsage`, `CompactBoundary`, `Title` from the user, `GeneratedTitle` from a model) the indexer consumes |
