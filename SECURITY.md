@@ -55,6 +55,18 @@ Also by design:
   from a page or a link is made prose first, nothing an agent prints or
   the microphone hears is run, and a command's output is shown as plain
   text.
+- The options an agent ends a reply with are drawn as buttons, and a
+  click sends the option as your next message. An option is only ever
+  words: a line that starts with `/` or `!`, is longer than a button
+  shows in full, or is not there after invisible and control characters
+  are removed, is not a button. The click goes to the chat as prose,
+  past the grammar that reads typed commands and permission verdicts,
+  and only when nothing is running and no permission is waiting.
+- A recipe's script is a prompt, added to your message where it meets
+  the agent. Hark's own are in the source; yours are the files you put
+  in `~/.hark/recipes/`. Hark never writes that folder and never loads a
+  recipe from a project or a repository, so a clone cannot add one. A
+  recipe cannot take the name of a command Hark or the CLI answers to.
 - Updates are signed; installed apps refuse an update the release key did not
   sign. The key lives in a private pipeline and never meets a job that runs
   project code or dependencies: the build runs without it, and a separate job

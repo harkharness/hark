@@ -357,6 +357,11 @@ export const evaluate = (message: string, focusedTask: string, focusedSession: s
 export const slashCommands = (workspace?: string) =>
   invoke<string[]>("slash_commands", { workspace: workspace ?? null });
 
+/** The recipes this machine has: Hark's own and the files in the
+ *  person's folder, with the files that could not be read as one. */
+export type RecipesOut = { recipes: import("./recipes").Recipe[]; errors: [file: string, why: string][]; folder: string };
+export const recipes = () => invoke<RecipesOut>("recipes_list");
+
 /** The list of the day, ordered by the backend. */
 export const demands = () => invoke<import("../types").Demand[]>("demands");
 /** "Me lembra de…": the request when the sentence is one, else null. */

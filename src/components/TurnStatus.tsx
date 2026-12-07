@@ -12,6 +12,8 @@ import { st } from "../lib/i18n";
 export type TurnPhase =
   | { kind: "thinking" }
   | { kind: "writing" }
+  /** A tool call is arriving: its input (a whole page, often) is being written. */
+  | { kind: "calling" }
   | { kind: "tool"; name: string }
   | { kind: "waiting"; label: string };
 
@@ -41,6 +43,8 @@ function label(phase: TurnPhase, seconds: number): string {
       return st("sp_ts_tool", { t: phase.name });
     case "writing":
       return st("sp_ts_writing");
+    case "calling":
+      return st("sp_ts_calling");
     case "waiting":
       return phase.label;
     default:

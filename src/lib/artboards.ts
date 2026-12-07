@@ -11,13 +11,16 @@
  */
 import { canvasSize } from "./artifactView";
 
-export type Artboard = { name: string; w: number; h: number };
+export type Artboard = { name: string; w: number; h: number; todo: boolean };
 
 /** A comment, or a tag with its attributes. Text is neither, so the words
  *  "data-artboard" in a paragraph are not an artboard. */
 const TAG = /<!--[\s\S]*?-->|<([a-zA-Z][\w-]*)\b([^<>]*)>/g;
 const MARK = /(^|\s)data-artboard(?:\s*=\s*("[^"]*"|'[^']*'|[^\s"'>]+))?(?=\s|$)/;
 const SIZE = /(?:^|\s)data-size\s*=\s*["']?\s*(\d+)\s*[x×]\s*(\d+)/;
+/** A part the agent laid out and has not made yet (the recipes' protocol:
+ *  the skeleton first, each part marked until it is written). */
+const TODO = /(?:^|\s)data-todo(?=\s|=|\/|$)/;
 
 /** The marked tags, with where each one's `data-artboard` sits in the html. */
 function marked(html: string): { attrs: string; at: number; name: string }[] {
@@ -39,8 +42,27 @@ export function artboards(html: string): Artboard[] {
   const fallback = canvasSize(html);
   return marked(html).map(({ attrs, name }, i) => {
     const size = SIZE.exec(attrs);
-    return { name: name || String(i + 1), w: size ? Number(size[1]) : fallback.w, h: size ? Number(size[2]) : fallback.h };
+    return { name: name || String(i + 1), w: size ? Number(size[1]) : fallback.w, h: size ? Number(size[2]) : fallback.h, todo: TODO.test(attrs) };
   });
+}
+
+/** How many parts of an html page are still marked as to do. */
+export function todoParts(html: string): number {
+  let n = 0;
+  for (const m of html.matchAll(TAG)) if (m[1] != null && m[2] != null && TODO.test(m[2])) n += 1;
+  return n;
+}
+
+/** A part to do looks like one: a dashed box, dimmed, so a skeleton reads
+ *  as a skeleton and not as a page that came out empty. */
+const TODO_STYLE = `<style data-hark-todo>[data-todo]{outline:2px dashed rgba(128,134,150,.55)!important;outline-offset:-2px;border-radius:10px;opacity:.6;min-height:72px}</style>`;
+
+/** The page with its parts to do drawn as to do. A page with none is not
+ *  touched, so a finished page is the file as written. */
+export function withTodoStyle(html: string): string {
+  if (todoParts(html) === 0) return html;
+  const head = html.search(/<\/head>/i);
+  return head >= 0 ? html.slice(0, head) + TODO_STYLE + html.slice(head) : TODO_STYLE + html;
 }
 
 /** Hides every artboard but the one marked as on, and takes the page's
@@ -61,7 +83,7 @@ export function artboardDocument(html: string, index: number): string {
 /** Where each artboard goes on the board: rows, left to right, a gap
  *  between them, a row as tall as its tallest. A few sit in one row; many
  *  make a near square, so the whole board fits a screen. */
-export function layoutArtboards(list: Artboard[], opts: { gap?: number; perRow?: number } = {}): { boxes: { x: number; y: number; w: number; h: number }[]; w: number; h: number } {
+export function layoutArtboards(list: Pick<Artboard, "w" | "h">[], opts: { gap?: number; perRow?: number } = {}): { boxes: { x: number; y: number; w: number; h: number }[]; w: number; h: number } {
   const gap = opts.gap ?? 120;
   const perRow = opts.perRow ?? (list.length <= 4 ? Math.max(1, list.length) : Math.ceil(Math.sqrt(list.length)));
   const boxes: { x: number; y: number; w: number; h: number }[] = [];

@@ -373,6 +373,60 @@ people is a JSON merge conflict like any other.
   your own edits through Hark are never something to review: each one
   is a version the page accepts on the spot.
 
+### Recipes, and pages made in view
+
+A **recipe** is a command that carries its own script: `/design`,
+`/slides`, `/doc` and `/sheet` come with Hark, and they sit at the top of
+the `/` palette in any chat. Type `/design the onboarding of the first
+endpoint` and three things happen before the agent spends anything:
+
+- **The questions.** A recipe may ask (a size, a fidelity, a format). What
+  your request already says is not asked; the rest shows as a small form
+  in the chat. Answer what you want and press *Start*: the answers go
+  under your request, one line each. A question left blank is one the
+  agent decides.
+- **The tab.** A tab opens beside the chat with the command's name, and
+  says what the agent is doing. When the first file lands, that tab
+  becomes the page.
+- **The skeleton.** The agent writes the plan first (every artboard,
+  slide, section or tab in place, marked *to do*) and then fills one part
+  per write, so the page grows in front of you. A chip over the page says
+  *planning*, *writing*, *saving*: those are the turn's own events, not a
+  guess.
+
+The reply ends with a short report (what was made, what is invented,
+what was not checked) and its next steps as **buttons**: a click sends
+that option as your next message.
+
+Any page a chat's agent writes gets a tab beside that chat, recipe or
+not. It does not take the screen from a terminal or a file you are
+using, and it does not open a panel you closed.
+
+**Your own recipes** are markdown files in `~/.hark/recipes/`, one per
+command, with the same weight as Hark's (one of the same name replaces
+Hark's):
+
+```markdown
+---
+command: weekly
+kind: doc
+description: The week's note for the team
+parts: sections
+questions:
+  - Audience: [The team, The directors]
+---
+Read the board and the last week's commits. One section per project:
+what shipped, what is in flight, what is at risk.
+```
+
+The keys can be written in Portuguese too (`comando`, `tipo`,
+`descrição`, `partes`, `perguntas`). `command` is lowercase letters,
+digits and `-`; a name Hark or the CLI already answers to (`modo`,
+`rename`, `board`, `usage`, `compact`, `clear`) is refused. A file that
+is not a recipe is named in the chat with the reason, and the others
+load. The script is yours: it reaches the agent as instructions, with
+your permissions, so read a recipe you did not write before you use it.
+
 Agents write pages through `HARK_ARTIFACTS_DIR`, set on every worker; a
 `Write` into that directory is caught as the page's origin, so the tree
 knows which chat produced which page. Nothing here costs tokens to browse.
@@ -605,6 +659,7 @@ without a GitHub account.
 | `~/.hark/models/` | speech models |
 | `~/.hark/HARK.md` | the assistant's personality and learnings, mirrored into each agent's own memory file name (`CLAUDE.md`, `GEMINI.md`, `AGENTS.md`) beside it |
 | `~/.hark/artifacts/<space>/` | the documentation tree: pages (`.md`, `.html`) and the `index.json` that orders them |
+| `~/.hark/recipes/*.md` | your own recipes: a command, its questions and its script |
 | `~/.hark/state.json` | board, workers, active context, what each agent turned out to offer |
 | `~/.hark/sessions/<agent>/<id>.jsonl` | Hark's own record of sessions on agents that keep none |
 | `<project>/.hark/` | per-project journal, state and dispatch briefs |

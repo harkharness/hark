@@ -502,6 +502,7 @@ const C: Record<string, (a: Args) => unknown> = {
   agent_plugin_enable: () => undefined,
   agent_for_session: () => "claude",
   slash_commands: () => ["compact", "clear", "review"],
+  recipes_list: () => ({ recipes: RECIPES, errors: [], folder: "/Users/ana/.hark/recipes" }),
   repo_states: (a) => Object.fromEntries(((a?.paths as string[]) ?? []).map((p) => [p, p === P["webhook-api"].path ? REPO : { ...REPO, root: p, branch: "main", upstream: "origin/main", ahead: 0, dirty: 0, added: 0, removed: 0 }])),
   repo_changes: () => ({ root: P["webhook-api"].path, changes: CHANGES }),
   repo_diff: () => DIFF,
@@ -799,6 +800,58 @@ export function demoInvoke<T>(cmd: string, args?: Record<string, unknown>): Prom
   }
 }
 
+// ---------- recipes, and a page made in view ----------
+
+const RECIPES = [
+  { command: "design", kind: "design", description: "Screens of a flow, side by side on a canvas", parts: "artboards", source: "builtin", questions: [{ label: "Size", options: ["One screen", "A flow of 3 to 5", "The whole journey"] }, { label: "Fidelity", options: ["Wireframe", "High fidelity"] }] },
+  { command: "doc", kind: "doc", description: "A document with a summary, the body and what is open", parts: "sections", source: "builtin", questions: [{ label: "Format", options: ["Decision record", "Proposal", "Runbook"] }] },
+  { command: "sheet", kind: "sheet", description: "A sheet with columns, rows and totals", parts: "tabs", source: "builtin", questions: [{ label: "Formulas", options: ["Totals only", "Totals and averages"] }] },
+  { command: "slides", kind: "slides", description: "A deck with one idea per slide", parts: "slides", source: "builtin", questions: [{ label: "Length", options: ["5 slides", "10 slides"] }, { label: "Tone", options: ["Internal", "For a client"] }] },
+  { command: "weekly", kind: "doc", description: "The week's note for the team, from the board", parts: "sections", source: "user", questions: [] },
+];
+
+const onboarding = (done: number) => {
+  const boards: [string, string][] = [
+    ["Welcome", `<h1>Welcome to Relay</h1><p>Webhooks you can trust, in three steps.</p><button>Get started</button>`],
+    ["Add an endpoint", `<h1>Add an endpoint</h1><label>URL<input value="https://api.example.test/hooks"></label><button>Save endpoint</button>`],
+    ["Send a test", `<h1>Send a test event</h1><pre>POST /hooks 200 · 84 ms</pre><button>Done</button>`],
+  ];
+  const body = boards.map(([name, html], i) => (i < done ? `<section data-artboard="${name}">${html}</section>` : `<section data-artboard="${name}" data-todo><h1>${name}</h1></section>`)).join("\n");
+  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="hark-kind" content="design"><meta name="hark-canvas" content="900x640"><title>Onboarding</title>
+<style>body{margin:0;font:16px/1.5 -apple-system,"Segoe UI",sans-serif;color:#1c2330;background:#f5f6f9}section{box-sizing:border-box;width:900px;height:640px;padding:72px;background:#fff}h1{font-size:34px;margin:0 0 12px}button{margin-top:28px;padding:12px 22px;border:0;border-radius:10px;background:#2f5fd1;color:#fff;font:inherit}label{display:block;margin-top:20px;color:#5b6475}input{display:block;margin-top:6px;width:420px;padding:10px 12px;border:1px solid #cfd5e0;border-radius:8px;font:inherit}pre{margin-top:20px;padding:14px;background:#eef1f6;border-radius:8px}</style></head><body>
+${body}
+</body></html>`;
+};
+
+/** The agent's side of "/design": what a real turn sends, slowed down
+ *  enough to be watched. `window.harkDemo.play()` after the command. */
+async function playRecipe(): Promise<void> {
+  const task = "t-billing";
+  const write = (done: number) => {
+    const tree = TREES["webhook-api"];
+    if (!tree.nodes.some((n) => n.id === "onboarding")) {
+      tree.nodes.push(node("onboarding", "Onboarding · first endpoint", "onboarding.html", "design", null, 0, { session_id: "s-billing", task: "Billing endpoint v2" }));
+      tree.order[""] = [...(tree.order[""] ?? []), "onboarding"];
+    }
+    PAGE_TEXT.onboarding = onboarding(done);
+    demoEmit("hark", { kind: "artifact_written", space: "webhook-api", id: "onboarding", task_id: task });
+  };
+  demoEmit("hark", { kind: "phase", task_id: task, phase: "thinking" });
+  await sleep(1800);
+  for (let done = 0; done <= 3; done += 1) {
+    demoEmit("hark", { kind: "phase", task_id: task, phase: "calling" });
+    await sleep(1600);
+    demoEmit("hark", { kind: "worker", task_id: task, name: done === 0 ? "Write" : "Edit", input: JSON.stringify({ file_path: "/Users/ana/.hark/artifacts/webhook-api/onboarding.html" }) });
+    await sleep(500);
+    write(done);
+    demoEmit("hark", { kind: "tool_result", task_id: task, content: "ok", is_error: false });
+    await sleep(900);
+  }
+  const fence = "```";
+  demoEmit("hark", { kind: "assistant_text", task_id: task, text: `The onboarding is three artboards: welcome, add an endpoint, send a test.\n\n- **Invented:** the product name and the sample URL.\n- **Not checked:** the copy against the real API errors.\n\n${fence}hark-options\nAdd the empty and error states\nMake a mobile version\nIt is good as it is\n${fence}` });
+  demoEmit("hark", { kind: "worker_turn", task_id: task, label: "Billing endpoint v2", session_id: "s-billing", agent: "claude", text: "", cost_usd: 0.42, model: "claude-opus-5-5", is_error: false, context_pct: 0.21, context_window: 200_000 });
+}
+
 // ---------- the scenes ----------
 
 /** What a scene needs in place before React mounts (the rail is read once). */
@@ -815,7 +868,7 @@ export function seedDemo(): void {
   } catch {
     /* no storage */
   }
-  (window as unknown as { harkDemo: unknown }).harkDemo = { emit: demoEmit, scene: s };
+  (window as unknown as { harkDemo: unknown }).harkDemo = { emit: demoEmit, scene: s, play: playRecipe };
 }
 
 /** After the first render: the events that put the scene on screen. */
@@ -827,6 +880,10 @@ export async function startDemo(): Promise<void> {
     case "home":
       await sleep(300);
       demoEmit("hark", { kind: "hud_listen" });
+      break;
+    case "recipe":
+      // A chat with nothing pending: type "/design …" and call harkDemo.play().
+      demoEmit("hark", { kind: "focus_task", title: "Billing endpoint v2", session_id: "s-billing", project: P["webhook-api"] });
       break;
     case "task":
     case "page":

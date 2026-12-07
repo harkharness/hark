@@ -21,6 +21,7 @@ import { ThumbBoard, ThumbDash, ThumbDoc, ThumbSheet } from "./Thumbs";
 import MarkLayer, { type Mark, type RegionAnchor } from "./MarkLayer";
 import { anchorLabel, sameAnchor } from "../lib/comments";
 import CanvasView, { type CanvasTool } from "./CanvasView";
+import { withTodoStyle } from "../lib/artboards";
 import PageBar, { Palette as ToolPalette } from "./PageBar";
 import { KIND_ICON } from "./kindIcon";
 
@@ -38,7 +39,7 @@ const BASE_STYLE = `<style>
   @media (prefers-color-scheme: dark) { body { background: #12151c; color: #d6dae3; } pre { background: #1b1f29; } td, th { border-color: #333; } a { color: #7aa2f7; } }
 </style>`;
 function withBaseStyle(html: string): string {
-  return /<style[\s>]|<link[^>]+stylesheet/i.test(html) ? html : BASE_STYLE + html;
+  return withTodoStyle(/<style[\s>]|<link[^>]+stylesheet/i.test(html) ? html : BASE_STYLE + html);
 }
 
 /** What the artifacts view points at: a space, and a page in it or its home. */

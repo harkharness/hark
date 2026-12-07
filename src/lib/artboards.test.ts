@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { artboardDocument, artboards, layoutArtboards } from "./artboards";
+import { artboardDocument, artboards, layoutArtboards, todoParts, withTodoStyle } from "./artboards";
 
 const design = `<!doctype html><html><head><meta name="hark-kind" content="design"><meta name="hark-canvas" content="1280x800"><style>.c{color:red}</style></head>
 <body>
@@ -35,6 +35,39 @@ describe("artboards", () => {
   it("a size that is not a size falls back to the canvas", () => {
     const [a] = artboards(`<body><section data-artboard="A" data-size="grande">a</section></body>`);
     expect([a.w, a.h]).toEqual([1440, 900]);
+  });
+
+  it("an artboard still to do says so", () => {
+    const list = artboards(`<body><section data-artboard="A">a</section><section data-artboard="B" data-todo>por fazer</section></body>`);
+    expect(list.map((a) => a.todo)).toEqual([false, true]);
+  });
+});
+
+describe("todoParts", () => {
+  it("counts the parts a page still marks as to do", () => {
+    expect(todoParts(`<body><section data-todo>x</section><div class="a" data-todo="Tabela">y</div><p>feito</p></body>`)).toBe(2);
+  });
+
+  it("the words in a text or a comment are not a part", () => {
+    expect(todoParts(`<body><p>marque com data-todo</p><!-- <section data-todo> --></body>`)).toBe(0);
+  });
+
+  it("another attribute that ends the same way is not the mark", () => {
+    expect(todoParts(`<body><section data-my-data-todo>x</section><section data-todoist="1">y</section></body>`)).toBe(0);
+  });
+});
+
+describe("withTodoStyle", () => {
+  it("draws the parts to do as to do, in a page that has one", () => {
+    const out = withTodoStyle(`<html><head><title>t</title></head><body><section data-todo>x</section></body></html>`);
+    expect(out).toContain("data-hark-todo");
+    expect(out.indexOf("data-hark-todo")).toBeLessThan(out.indexOf("</head>"));
+    expect(out).toContain("<section data-todo>x</section>");
+  });
+
+  it("leaves a finished page exactly as written", () => {
+    const done = `<html><head></head><body><section>x</section></body></html>`;
+    expect(withTodoStyle(done)).toBe(done);
   });
 });
 

@@ -1,3 +1,5 @@
+import RecipeCard from "./RecipeCard";
+import { replyOptions } from "../lib/options";
 import {
   memo,
   useCallback,
@@ -234,6 +236,12 @@ type RowProps = {
   onStopShell?: (id: string) => void;
   /** The thread has an agent a command's output will be told to. */
   shellToAgent?: boolean;
+  /** This reply is the last thing said and nothing is running: its
+   *  options are buttons. Older ones are shown, and do nothing. */
+  optionsLive?: boolean;
+  onOption?: (text: string, taskLabel?: string) => void;
+  onRecipeStart?: (id: string, answers: [string, string][]) => void;
+  onRecipeDrop?: (id: string) => void;
 };
 
 /**
@@ -257,7 +265,13 @@ const Row = memo(function Row({
   onGoto,
   onStopShell,
   shellToAgent,
+  optionsLive,
+  onOption,
+  onRecipeStart,
+  onRecipeDrop,
 }: RowProps) {
+  // The choices a reply ends with (lib/options: only ever words).
+  const said = m.who === "hark" ? replyOptions(m.text) : null;
   return (
     <div className={`msg ${m.who}`}>
       {m.who === "sys" ? (
@@ -293,6 +307,8 @@ const Row = memo(function Row({
             </div>
           )}
         </div>
+      ) : m.who === "recipe" ? (
+        <RecipeCard m={m} onStart={(id, answers) => onRecipeStart?.(id, answers)} onDrop={(id) => onRecipeDrop?.(id)} />
       ) : m.who === "usage" ? (
         <UsageCard report={m.report} />
       ) : m.who === "compact" ? (
@@ -397,8 +413,17 @@ const Row = memo(function Row({
           {m.who === "hark" ? (
             <>
               <div className="fala">
-                <Markdown onRun={onRunCommand} onOpenPath={onOpenPath}>{m.text}</Markdown>
+                <Markdown onRun={onRunCommand} onOpenPath={onOpenPath}>{said?.body ?? m.text}</Markdown>
               </div>
+              {said && said.options.length > 0 && (
+                <div className={`reply-options ${optionsLive ? "" : "stale"}`} title={optionsLive ? t("options_hint") : undefined}>
+                  {said.options.map((o) => (
+                    <button key={o} disabled={!optionsLive} onClick={() => onOption?.(o, m.task)}>
+                      {o}
+                    </button>
+                  ))}
+                </div>
+              )}
               {m.detalhes && (
                 <div className="detalhes">
                   <Markdown onRun={onRunCommand} onOpenPath={onOpenPath}>{m.detalhes}</Markdown>
@@ -528,7 +553,16 @@ export default function Transcript({
   onGoto,
   onStopShell,
   shellToAgent,
+  optionsOn,
+  onOption,
+  onRecipeStart,
+  onRecipeDrop,
 }: {
+  /** Nothing runs and nothing waits for a verdict: a reply's options may be clicked. */
+  optionsOn?: boolean;
+  onOption?: (text: string, taskLabel?: string) => void;
+  onRecipeStart?: (id: string, answers: [string, string][]) => void;
+  onRecipeDrop?: (id: string) => void;
   messages: Msg[];
   directivesFor: (taskLabel?: string) => Directives | undefined;
   /** Agent sheets: the footer explains a missing price by plugin. */
@@ -593,6 +627,9 @@ export default function Transcript({
   const liftCap = useLatest(onLiftCap);
   const restartLight = useLatest(onRestartLight);
   const stopShell = useLatest(onStopShell);
+  const option = useLatest(onOption);
+  const recipeStart = useLatest(onRecipeStart);
+  const recipeDrop = useLatest(onRecipeDrop);
 
   // A tool and its output are ONE unit: the output fuses into the tool's
   // fold (✓/✗ on the line, "resultado · N linhas" inside). Orphan outputs
@@ -686,6 +723,12 @@ export default function Transcript({
         onGoto={onGoto}
         onStopShell={stopShell}
         shellToAgent={shellToAgent}
+        // Only the last thing said: an option under an older reply
+        // answers a question the conversation has moved past.
+        optionsLive={m.who === "hark" ? !!optionsOn && i === messages.length - 1 : undefined}
+        onOption={option}
+        onRecipeStart={recipeStart}
+        onRecipeDrop={recipeDrop}
       />
     );
 

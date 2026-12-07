@@ -19,7 +19,10 @@ export type PanelTab =
   | { id: string; kind: "terminal"; shell: string }
   | { id: "files"; kind: "files" }
   | { id: "browser"; kind: "browser" }
-  | { id: "board"; kind: "board" };
+  | { id: "board"; kind: "board" }
+  /** A page a recipe was called for, before the agent wrote it: the tab
+   *  is there from the command, and becomes the page (`landed`). */
+  | { id: "making"; kind: "making"; command: string; pageKind: string; request: string };
 
 export type Panel = {
   tabs: PanelTab[];
@@ -42,12 +45,15 @@ export const BROWSER: PanelTab = { id: "browser", kind: "browser" };
 export const BOARD: PanelTab = { id: "board", kind: "board" };
 export const pageTab = (space: string, page: string): PanelTab => ({ id: `page:${space}/${page}`, kind: "page", space, page });
 export const shellTab = (shell: string): PanelTab => ({ id: `terminal:${shell}`, kind: "terminal", shell });
+export const makingTab = (command: string, pageKind: string, request: string): PanelTab => ({ id: "making", kind: "making", command, pageKind, request });
 
 const seen = (recent: string[], id: string) => [id, ...recent.filter((r) => r !== id)];
 
 /** Open a tab, or go to it when it is already there. */
 export function openTab(p: Panel, tab: PanelTab): Panel {
-  if (p.tabs.some((t) => t.id === tab.id)) return { ...p, active: tab.id, shown: true, recent: seen(p.recent, tab.id) };
+  // The tab that is there takes what the new one says (a second recipe
+  // called while the first is still being made).
+  if (p.tabs.some((t) => t.id === tab.id)) return { ...p, tabs: p.tabs.map((t) => (t.id === tab.id ? tab : t)), active: tab.id, shown: true, recent: seen(p.recent, tab.id) };
   let tabs = [...p.tabs, tab];
   let recent = seen(p.recent, tab.id);
   const pages = tabs.filter((t) => t.kind === "page");
@@ -109,6 +115,24 @@ export function retarget(p: Panel, id: string, next: PanelTab): Panel {
   return { ...p, tabs, active: p.active === id ? next.id : p.active, recent };
 }
 
+/**
+ * The chat wrote a page. A page a recipe was waiting for takes the
+ * waiting tab's place, on screen: that is what the person asked to see.
+ * Any other page gets a tab without taking anything: it comes to the
+ * front only when a page (or nothing) was on screen, and a closed panel
+ * stays closed. An agent that writes five notes while one works in the
+ * terminal must not be five interruptions.
+ */
+export function landed(p: Panel, page: PanelTab): Panel {
+  if (p.tabs.some((t) => t.id === "making")) return { ...activate(retarget(p, "making", page), page.id), shown: true };
+  if (p.tabs.some((t) => t.id === page.id)) return p;
+  const onScreen = p.tabs.find((t) => t.id === p.active);
+  const opened = openTab(p, page);
+  if (!onScreen || onScreen.kind === "page") return { ...opened, shown: p.shown };
+  // Behind what is in use, and the last to have been looked at.
+  return { ...opened, active: p.active, shown: p.shown, recent: [...opened.recent.filter((r) => r !== page.id), page.id] };
+}
+
 // ---------- what a chat remembers ----------
 
 type Stored = { tabs: { kind: string; space?: string; page?: string }[]; active: string | null; shown: boolean };
@@ -119,7 +143,8 @@ const plain = (s: unknown): s is string => typeof s === "string" && s !== "" && 
 /** What is kept between runs: the tabs that are views. A shell is a
  *  process, and reopening one blind would run nothing the person asked. */
 export function toStored(p: Panel): Stored {
-  const tabs = p.tabs.filter((t) => t.kind !== "terminal");
+  // Nor is a page still being made: there is nothing to reopen.
+  const tabs = p.tabs.filter((t): t is Exclude<PanelTab, { kind: "terminal" | "making" }> => t.kind !== "terminal" && t.kind !== "making");
   const active = tabs.some((t) => t.id === p.active) ? p.active : (tabs[0]?.id ?? null);
   return {
     tabs: tabs.map((t) => (t.kind === "page" ? { kind: "page", space: t.space, page: t.page } : { kind: t.kind })),

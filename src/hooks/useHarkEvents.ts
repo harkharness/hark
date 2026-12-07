@@ -37,7 +37,7 @@ type Handlers = {
    *  first — the status belongs to one chat, and several can run. */
   onTurnActivity?: (
     thread: string,
-    phase: "thinking" | "writing" | "tool",
+    phase: "thinking" | "writing" | "calling" | "tool",
     detail?: string,
     chars?: number,
   ) => void;
@@ -56,7 +56,7 @@ type Handlers = {
   /** A project is put on screen with no task: a fresh chat there. */
   onFocusProject?: (project: import("../types").Project) => void;
   /** An agent wrote an artifact page: whoever shows the tree re-reads it. */
-  onArtifactWritten?: (space: string, id: string) => void;
+  onArtifactWritten?: (space: string, id: string, taskId?: string | null) => void;
   /** A request was added or done: the list of the day changed. */
   onDemandsChanged?: () => void;
   /** "Foca no billing" / "volta" spoken: the main window moves the focus. */
@@ -287,7 +287,7 @@ export function useHarkEvents(h: Handlers) {
         // is concerned; the status line escalates its wording by elapsed.
         h.onTurnActivity?.(
           h.labelFor(ev.task_id),
-          ev.phase === "writing" ? "writing" : "thinking",
+          ev.phase === "writing" || ev.phase === "calling" ? ev.phase : "thinking",
         );
       } else if (ev.kind === "worker_exit") {
         // The reason travels with the event now; "encerrado" alone left
@@ -330,7 +330,7 @@ export function useHarkEvents(h: Handlers) {
       } else if (ev.kind === "focus_project") {
         h.onFocusProject?.(ev.project);
       } else if (ev.kind === "artifact_written") {
-        h.onArtifactWritten?.(ev.space, ev.id);
+        h.onArtifactWritten?.(ev.space, ev.id, ev.task_id);
       } else if (ev.kind === "demands_changed") {
         h.onDemandsChanged?.();
       } else if (ev.kind === "notification") {

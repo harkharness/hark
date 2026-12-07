@@ -27,7 +27,7 @@ type Mention = {
   sel: number;
 };
 
-type SlashHit = { name: string; desc?: string };
+type SlashHit = { name: string; desc?: string; /** A recipe from the person's own folder. */ mine?: boolean };
 type Slash = { hits: SlashHit[]; sel: number };
 
 /** What you sent, oldest first — the up arrow walks back through it like
@@ -99,7 +99,10 @@ export default function Composer({
   autoFocus,
   prefill,
   shellDir,
+  recipes,
 }: {
+  /** The recipes of this machine: they sit in the "/" palette. */
+  recipes?: import("../lib/recipes").Recipe[];
   disabled: boolean;
   recording: boolean;
   placeholder: string;
@@ -257,7 +260,10 @@ export default function Composer({
         .catch(() => [] as string[]);
     }
     const q = match[1].toLowerCase();
-    const taken = new Set(NATIVE_SLASH.map((c) => c.name));
+    // Recipes sit with Hark's own commands, before the CLI's: they are
+    // what this app adds to the agent, and the list is short.
+    const made: SlashHit[] = (recipes ?? []).filter((r) => r.command.startsWith(q)).map((r) => ({ name: r.command, desc: r.description, mine: r.source === "user" }));
+    const taken = new Set([...NATIVE_SLASH.map((c) => c.name), ...(recipes ?? []).map((r) => r.command)]);
     const cli = (cliSlash.current ?? [])
       .filter((n) => !taken.has(n) && n.toLowerCase().includes(q))
       .sort(
@@ -266,6 +272,7 @@ export default function Composer({
           a.localeCompare(b),
       );
     const hits = [
+      ...made,
       ...NATIVE_SLASH.filter((c) => c.name.startsWith(q)),
       ...cli.map((name) => ({ name })),
     ].slice(0, 10);
@@ -586,6 +593,7 @@ export default function Composer({
               >
                 <span className="slash-name">/{hit.name}</span>
                 <span className="slash-desc">{hit.desc ?? "comando do Claude Code"}</span>
+                {hit.mine && <span className="slash-mine">{t("slash_recipe_mine")}</span>}
               </button>
             ))}
           </div>

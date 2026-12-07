@@ -6,6 +6,8 @@ import {
   closeTab,
   fromOldRail,
   fromStored,
+  landed,
+  makingTab,
   moveTab,
   openTab,
   pageTab,
@@ -186,5 +188,72 @@ describe("a chat that had the stacked panels of before", () => {
 
   it("nothing open before is a hidden, empty panel", () => {
     expect(fromOldRail([], undefined)).toEqual(EMPTY);
+  });
+});
+
+describe("a page being made (a recipe was called)", () => {
+  const making = makingTab("design", "design", "tela de cobrança");
+  const page = pageTab("webhook-api", "tela-de-cobranca");
+
+  it("opens as a tab at once, before any page exists", () => {
+    const p = openTab(openTab(EMPTY, FILES), making);
+    expect(ids(p)).toEqual(["files", "making"]);
+    expect(p.active).toBe("making");
+    expect(p.shown).toBe(true);
+  });
+
+  it("a second recipe takes the same tab: one page is made at a time", () => {
+    const p = openTab(openTab(EMPTY, making), makingTab("slides", "slides", "rollout"));
+    expect(ids(p)).toEqual(["making"]);
+    expect(p.tabs[0]).toMatchObject({ command: "slides", request: "rollout" });
+  });
+
+  it("becomes the page the chat wrote, in place and on screen", () => {
+    const p = landed(openTab(openTab(openTab(EMPTY, FILES), making), BROWSER), page);
+    expect(ids(p)).toEqual(["files", page.id, "browser"]);
+    expect(p.active).toBe(page.id);
+    expect(p.shown).toBe(true);
+  });
+
+  it("closes when the page it waited for was already open", () => {
+    const p = landed(openTab(openTab(EMPTY, page), making), page);
+    expect(ids(p)).toEqual([page.id]);
+    expect(p.active).toBe(page.id);
+  });
+
+  it("is never remembered: there is nothing to reopen", () => {
+    const stored = toStored(openTab(openTab(EMPTY, FILES), making));
+    expect(stored.tabs).toEqual([{ kind: "files" }]);
+    expect(stored.active).toBe("files");
+    expect(ids(fromStored({ tabs: [{ kind: "making" }], active: "making", shown: true }))).toEqual([]);
+  });
+});
+
+describe("a page the chat wrote with no recipe", () => {
+  const page = pageTab("webhook-api", "adr-005");
+
+  it("gets a tab without taking the screen from what is being used", () => {
+    const shell = shellTab("s1");
+    const p = landed(openTab(EMPTY, shell), page);
+    expect(ids(p)).toEqual([shell.id, page.id]);
+    expect(p.active).toBe(shell.id);
+  });
+
+  it("does not open a panel that was closed", () => {
+    const p = landed({ ...openTab(EMPTY, FILES), shown: false }, page);
+    expect(ids(p)).toEqual(["files", page.id]);
+    expect(p.shown).toBe(false);
+    expect(landed(EMPTY, page).shown).toBe(false);
+  });
+
+  it("comes to the front when a page was what was on screen, or nothing was", () => {
+    const other = pageTab("webhook-api", "overview");
+    expect(landed(openTab(EMPTY, other), page).active).toBe(page.id);
+    expect(landed({ ...EMPTY, shown: true }, page).active).toBe(page.id);
+  });
+
+  it("changes nothing when its tab is already there", () => {
+    const p = openTab(openTab(EMPTY, page), FILES);
+    expect(landed(p, page)).toBe(p);
   });
 });

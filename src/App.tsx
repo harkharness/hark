@@ -52,7 +52,11 @@ import { chatFolder, draftThread, harkOwnedSession, inicioThread, newConversatio
 import TerminalPane, { TerminalResume } from "./components/TerminalPane";
 import { disposeShell } from "./components/ShellTerminal";
 import PanelStrip, { PanelLauncher, type LaunchItem, type StripTab } from "./components/PanelStrip";
-import { BOARD, BROWSER, EMPTY as NO_PANEL, FILES, activate, closeTab, fromOldRail, fromStored, moveTab, openTab, pageTab, retarget, shellTab, togglePanel, toStored, type Panel as SidePanel, type PanelTab } from "./lib/panelTabs";
+import { BOARD, BROWSER, EMPTY as NO_PANEL, FILES, activate, closeTab, fromOldRail, fromStored, landed, makingTab, moveTab, openTab, pageTab, retarget, shellTab, togglePanel, toStored, type Panel as SidePanel, type PanelTab } from "./lib/panelTabs";
+import { recipeCall, unanswered, withAnswers, type Recipe } from "./lib/recipes";
+import { optionWords, replyOptions } from "./lib/options";
+import { presence, type Presence } from "./lib/presence";
+import MakingPane from "./components/MakingPane";
 import Transcript from "./components/Transcript";
 import EmptyProject from "./components/EmptyProject";
 import WorkerChips from "./components/WorkerChips";
@@ -93,6 +97,7 @@ import type {
   McpServer,
   BgTask,
 } from "./types";
+import { ARTIFACT_KINDS, type ArtifactKind } from "./types";
 
 /** The names the side panel's tabs are asked for by (the stacked rail's,
  *  kept so every caller reads the same): `artefatos` is the links column
@@ -456,6 +461,30 @@ export default function App({
   const panel = panelByThread[threadKey] ?? NO_PANEL;
   const setPanel = (change: (p: SidePanel) => SidePanel) =>
     setPanelByThread((m) => ({ ...m, [threadKey]: change(m[threadKey] ?? NO_PANEL) }));
+  /** Pages the agent wrote in the turn that is running, by chat: those
+   *  are the ones that say what it is doing (lib/presence). */
+  const [madeNow, setMadeNow] = useState<Record<string, string[]>>({});
+  /** The recipes of this machine, Hark's and the person's folder: read at
+   *  start and when the window comes back (a file edited meanwhile). */
+  const [recipes, setRecipes] = useState<Recipe[]>([]);
+  useEffect(() => {
+    let told = "";
+    const load = () =>
+      ipc
+        .recipes()
+        .then((out) => {
+          setRecipes(out.recipes);
+          // A file that is not a recipe is said once, not at every focus.
+          const bad = out.errors.map(([f, e]) => `${f}: ${e}`).join("\n");
+          if (bad && bad !== told) for (const [f, e] of out.errors) push({ who: "sys", text: t("sys_recipe_bad", { f, e }), task: currentThread() ?? undefined });
+          told = bad;
+        })
+        .catch(() => {});
+    void load();
+    window.addEventListener("focus", load);
+    return () => window.removeEventListener("focus", load);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   /** The full view was opened from a chat's pane: it has a way back. */
   const [artReturn, setArtReturn] = useState(false);
   /** The cost pill's popover: the subscription windows, not the session bar. */
@@ -1039,7 +1068,7 @@ export default function App({
     onTurnActivity: useCallback(
       (
         thread: string,
-        phase: "thinking" | "writing" | "tool",
+        phase: "thinking" | "writing" | "calling" | "tool",
         detail?: string,
         chars?: number,
       ) =>
@@ -1095,7 +1124,8 @@ export default function App({
     // said it once for every agent that came back.
     turnSpeech: useCallback((taskId: string, text: string, isError: boolean, label: string) => {
       if (!isMain || isError) return undefined;
-      const said = firstSentence(text);
+      // The options a reply ends with are buttons, not something to say.
+      const said = firstSentence(replyOptions(text).body);
       if (taskId === HARK_CHAT) return said || undefined;
       return said ? st("sp_fu_summary", { t: label, s: said }) : undefined;
       // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -1198,7 +1228,21 @@ export default function App({
       setView("chat");
       startDraftRef.current(project);
     }, []),
-    onArtifactWritten: useCallback(() => setArtTick((n) => n + 1), []),
+    onArtifactWritten: useCallback((space: string, id: string, taskId?: string | null) => {
+      setArtTick((n) => n + 1);
+      if (!taskId) return;
+      // Made in view: the page a chat's agent writes gets a tab beside
+      // that chat, and takes the place of the tab a recipe opened for it.
+      const thread = labelFor(taskId);
+      const tab = pageTab(space, id);
+      setPanelByThread((m) => {
+        const was = m[thread] ?? NO_PANEL;
+        const next = landed(was, tab);
+        return next === was ? m : { ...m, [thread]: next };
+      });
+      setMadeNow((m) => (m[thread]?.includes(tab.id) ? m : { ...m, [thread]: [...(m[thread] ?? []), tab.id] }));
+      // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, []),
     onDemandsChanged: reloadDemands,
     onNotificationsChanged: reloadNotifs,
     // Spoken "foca no billing" / "volta": the main window moves the focus.
@@ -1634,8 +1678,11 @@ export default function App({
       );
       if (out.status === "started") {
         const label = instruction.split(/\s+/).slice(0, 5).join(" ");
-        // The draft's page becomes the chat's: its message goes along.
+        // The draft's page becomes the chat's: its message goes along,
+        // and so does what was open beside it (a recipe's tab).
         setMessages((old) => rekeyMessages(old, from, label));
+        setPanelByThread((old) => rekeyRecord(old, from, label));
+        setMadeNow((old) => rekeyRecord(old, from, label));
         // The project goes with the chat: its card on the board has a
         // written title by now, and a lookup by this label would miss it.
         adoptWorker(out.task_id, label, out.directives, "", project.path);
@@ -1877,6 +1924,73 @@ export default function App({
   }
 
   /**
+   * A recipe was called ("/design a tela de faturas"). Hark's part is the
+   * part that costs nothing: ask what the recipe leaves open, open the
+   * tab the page will land in, and hand the message to the chat as typed.
+   * The script is added by the shell, where the message meets the agent
+   * (domain::recipes), so the thread and the title keep the typed words.
+   */
+  async function runRecipe(text: string, recipe: Recipe, request: string, asked = false) {
+    if (!focused && !focusedTask && !draftChat) {
+      push({ who: "sys", text: t("sys_recipe_needs_chat", { c: recipe.command }) });
+      return;
+    }
+    const open = asked ? [] : unanswered(recipe, request);
+    if (open.length > 0) {
+      push({ who: "recipe", id: crypto.randomUUID(), command: recipe.command, text, description: recipe.description, questions: open, task: currentThread() ?? undefined });
+      return;
+    }
+    setPanel((p) => openTab(p, makingTab(recipe.command, recipe.kind, request)));
+    if (draftChat && !focused && !focusedTask) {
+      await runNewChat(draftChat, text, draftAgent.current);
+      draftAgent.current = undefined;
+      return;
+    }
+    await sendSlash(text);
+  }
+
+  /** The form's "Começar": the answers go under the request, one line
+   *  each, and the recipe runs without asking again. */
+  function recipeStart(id: string, answers: [string, string][]) {
+    const card = messages.find((m) => m.who === "recipe" && m.id === id);
+    if (!card || card.who !== "recipe") return;
+    setMessages((old) => old.filter((m) => !(m.who === "recipe" && m.id === id)));
+    const text = withAnswers(card.text, answers);
+    const call = recipeCall(text, recipes);
+    if (call) void runRecipe(text, call.recipe, call.request, true);
+  }
+
+  /**
+   * An option the agent offered, clicked. It goes to the chat that
+   * offered it as the person's next message, and only as prose: never
+   * through `submit`, whose grammar reads typed text as a command ("/…",
+   * "!…"), as the verdict on a pending permission, or as a local command.
+   * An agent must not be able to write a button that does any of that
+   * (SECURITY.md). The words are checked again here, at the sink.
+   */
+  async function sendOption(text: string, taskLabel?: string) {
+    const words = optionWords(text);
+    if (!words || words !== text) return;
+    if (busy || pendingPermission?.who === "permission") return;
+    if (focused) {
+      const label = labelFor(focused);
+      if (taskLabel !== label || turns[label]) return;
+      const msgId = crypto.randomUUID();
+      push({ who: "user", text: words, task: label, msgId });
+      beginTurn(label);
+      await sendQueued(focused, words, msgId).catch((err) => {
+        endTurn(label);
+        nudgeRef.current(err);
+        push({ who: "sys", text: t("sys_worker_err", { e: agentError(err) }) });
+      });
+      return;
+    }
+    if (focusedTask && taskLabel === focusedTask.title && !turns[focusedTask.title]) {
+      await sendToFocusedTaskWith(focusedTask.title, focusedTask.sessionId, words);
+    }
+  }
+
+  /**
    * "!comando": the person's own shell command, run in the chat's folder
    * with the output on the page, as Claude Code does. Hark runs it, not
    * the agent: no turn, no tokens, no permission card. Reached only from
@@ -1987,6 +2101,13 @@ export default function App({
           .catch(() => null);
         if (report) push({ who: "usage", report, task: focused ? labelFor(focused) : focusedTask?.title });
         else push({ who: "sys", text: t("sys_usage_unavailable") });
+        return;
+      }
+      // A recipe: its questions and its tab are Hark's, its script rides
+      // with the message. Never a name Hark or the CLI already answers to.
+      const made = recipeCall(text, recipes);
+      if (made) {
+        await runRecipe(text, made.recipe, made.request);
         return;
       }
       if (name === "rename" && args) {
@@ -2861,6 +2982,7 @@ export default function App({
     }
     setHistoryDone((old) => rekeyRecord(old, from, to));
     setPanelByThread((old) => rekeyRecord(old, from, to));
+    setMadeNow((old) => rekeyRecord(old, from, to));
     setFocusedTask((old) => (old && old.title === from ? { ...old, title: to } : old));
   }
   const rekeyThreadRef = useRef(rekeyThread);
@@ -2885,6 +3007,8 @@ export default function App({
       (k): k is string => k != null,
     );
     if (keys.length === 0) return;
+    // What it wrote is no longer being written.
+    setMadeNow((old) => (keys.some((k) => k in old) ? Object.fromEntries(Object.entries(old).filter(([k]) => !keys.includes(k))) : old));
     setTurns((old) => {
       const next = { ...old };
       let hit = false;
@@ -3959,6 +4083,7 @@ export default function App({
       return { id: x.id, kind: x.kind, title: node?.title ?? x.page, pageKind: node?.kind };
     }
     if (x.kind === "terminal") return { id: x.id, kind: x.kind, title: t("panel_terminal_n", { n: threadShells.indexOf(x.shell) + 1 }) };
+    if (x.kind === "making") return { id: x.id, kind: x.kind, title: `/${x.command}`, pageKind: (ARTIFACT_KINDS as readonly string[]).includes(x.pageKind) ? (x.pageKind as ArtifactKind) : undefined };
     if (x.kind === "files") return { id: x.id, kind: x.kind, title: t("panel_files"), dirty: threadFiles.some((f) => dirtyPaths.has(f.f.abs)) };
     return { id: x.id, kind: x.kind, title: x.kind === "browser" ? t("panel_browser") : t("panel_board") };
   });
@@ -3970,6 +4095,14 @@ export default function App({
     ...(isMain ? [] : [{ id: "board", label: t("panel_board"), state: railHas("board") ? t("panel_open") : undefined }]),
   ];
   const activeTab = panel.tabs.find((x) => x.id === panel.active) ?? null;
+  // What the agent is doing to the page on screen: said over a page it
+  // wrote this turn, and in the tab of one it has not written yet.
+  const PRESENCE: Record<Presence, Parameters<typeof t>[0]> = { planning: "presence_planning", thinking: "presence_thinking", writing: "presence_writing", saving: "presence_saving", working: "presence_working", reporting: "presence_reporting", waiting: "presence_waiting" };
+  const doingTo = (isLanded: boolean) => {
+    const now = presence(turns[threadKey]?.phase, isLanded);
+    return now ? t(PRESENCE[now]) : null;
+  };
+  const pageDoing = activeTab?.kind === "page" && madeNow[threadKey]?.includes(activeTab.id) ? doingTo(true) : null;
   /**
    * The side panel: the strip, and under it the tab on screen. What must
    * not lose its state stays mounted while its tab exists, only hidden:
@@ -4075,8 +4208,24 @@ export default function App({
             />
           </div>
         )}
+        {activeTab?.kind === "making" && (
+          <div className="sidepanel-slot">
+            <MakingPane
+              command={activeTab.command}
+              pageKind={activeTab.pageKind}
+              request={activeTab.request}
+              doing={doingTo(false)}
+            />
+          </div>
+        )}
         {activeTab?.kind === "page" && (
           <div className="sidepanel-slot">
+            {pageDoing && (
+              <div className="page-presence" role="status" aria-live="polite">
+                <span className="making-dot" aria-hidden="true" />
+                {pageDoing}
+              </div>
+            )}
             <ArtifactPane
               key={activeTab.id}
               sel={{ space: activeTab.space, id: activeTab.page }}
@@ -4633,6 +4782,10 @@ export default function App({
                   onRunCommand={runInTerminal}
                   onStopShell={stopShell}
                   shellToAgent={!!(focused || focusedTask || draftChat)}
+                  optionsOn={!busy && !!(focused || focusedTask) && !turns[threadKey] && pendingPermission?.who !== "permission"}
+                  onOption={(text, task) => void sendOption(text, task)}
+                  onRecipeStart={recipeStart}
+                  onRecipeDrop={(id) => setMessages((old) => old.filter((m) => !(m.who === "recipe" && m.id === id)))}
                   onLoadOlder={
                     focusedTask &&
                     history.current.has(focusedTask.title) &&
@@ -4733,6 +4886,7 @@ export default function App({
                   pendingPermission?.who === "permission" ? pendingPermission.requestId : undefined
                 }
                 onSubmit={submit}
+                recipes={recipes}
                 shellDir={focusedFolder ?? activeProject?.path}
                 onMic={onMic}
                 running={!!turns[focusedTask?.title ?? GENERAL]}

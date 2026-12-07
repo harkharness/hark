@@ -76,6 +76,13 @@ src/
                       side by side or one alone (lib/canvasView.ts is the
                       gestures as arithmetic, lib/artboards.ts finds the
                       marked sections; both pure)
+    RecipeCard.tsx    a recipe's questions, answered before the agent
+                      spends (lib/recipes.ts reads the call; the script
+                      itself is added in Rust, domain::recipes)
+    MakingPane.tsx    the tab a recipe opens before its page exists
+                      (lib/panelTabs.ts `landed` turns it into the page,
+                      lib/presence.ts says what the agent is doing,
+                      lib/options.ts reads a reply's options: a guard)
     SessionPanel.tsx  the rail's session panel: environment, context,
                       outputs, costs
     Reader.tsx        read-only session history
@@ -129,8 +136,11 @@ every Tauri command is answered from `lib/demo.ts` and every event comes
 from the scene's script, so the window runs with no backend at all. The
 scenes are `home` (Hark's chat with a voice round over the composer),
 `inicio` (the same day with no chat yet: Hoje opens with the brief),
-`task` (a chat with a permission card and the rail), `board`, `docs` (a
-page open in the artifacts view) and `costs`. The README's and
+`task` (a chat with a permission card and the rail), `page` (a design in
+a tab beside the chat), `recipe` (a chat with nothing pending: type
+`/design …`, then `harkDemo.play()` in the console plays the agent's
+side, skeleton first), `board`, `docs` (a page open in the artifacts
+view) and `costs`. The README's and
 the site's screenshots are taken here, at 1440×900 and 2× — nothing on
 them is a real project, session or name. `demo.test.ts` fails when a
 command the seam knows has no answer, so a new command lands in the demo

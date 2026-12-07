@@ -28,9 +28,10 @@ export type LaunchItem = {
 const ITEM_ICON: Record<string, typeof Plus> = { terminal: SquareTerminal, files: FolderTree, browser: Compass, board: SquareKanban };
 
 function TabIcon({ tab }: { tab: StripTab }) {
-  if (tab.kind === "page") {
+  // A page being made wears the icon of the page it will be.
+  if (tab.kind === "page" || tab.kind === "making") {
     const Icon = (tab.pageKind && KIND_ICON[tab.pageKind]) || FileText;
-    return <Icon size={12} className={`art-kind ${tab.pageKind ?? ""}`} />;
+    return <Icon size={12} className={`art-kind ${tab.pageKind ?? ""} ${tab.kind === "making" ? "making-icon" : ""}`} />;
   }
   const Icon = ITEM_ICON[tab.kind] ?? FileText;
   return <Icon size={12} />;

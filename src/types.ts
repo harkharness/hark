@@ -292,7 +292,7 @@ export type HarkEvent =
     }
   /** What a worker is doing while it is quiet, straight from the CLI's
    *  own status line and its partial-message deltas. */
-  | { kind: "phase"; task_id: string; phase: "requesting" | "thinking" | "writing" }
+  | { kind: "phase"; task_id: string; phase: "requesting" | "thinking" | "writing" | "calling" }
   | { kind: "worker_exit"; task_id: string; exit_code?: number | null; reason?: string | null }
   | { kind: "session_started"; task_id: string; session_id: string; mcp_servers?: McpServer[] }
   /** A chat got a name — in its own history, so every window re-reads. */
@@ -432,6 +432,9 @@ export type Msg =
       expired?: boolean;
       task?: string;
     }
+  /** A recipe's questions, asked before the agent spends anything: the
+   *  command as typed, and what it still leaves open (lib/recipes). */
+  | { who: "recipe"; id: string; command: string; text: string; description: string; questions: import("./lib/recipes").RecipeQuestion[]; task?: string }
   /** The CLI's compaction summary: history, not conversation — folded. */
   | { who: "compact"; text: string; task?: string }
   /** Hark cut a turn at the per-turn ceiling: the numbers, and the ways

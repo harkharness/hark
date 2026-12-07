@@ -176,6 +176,8 @@ export default function CanvasView({
                 // The name keeps its size on screen however far the board is.
                 <button className="canvas-label canvas-chrome" style={{ transform: `scale(${1 / view.zoom})` }} onClick={() => setAt(s.index)} title={t("canvas_one")}>
                   {s.name}
+                  {/* Laid out and not made yet (the recipes' skeleton). */}
+                  {boards[s.index]?.todo && <span className="canvas-todo">{t("canvas_todo")}</span>}
                 </button>
               )}
               <div className="canvas-sheet" style={{ width: s.w, height: s.h }}>

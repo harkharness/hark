@@ -3862,3 +3862,82 @@ html.demo .side-drag::before {
 .usage-bar { height: 4px; border-radius: 2px; background: var(--panel-2); overflow: hidden; }
 .usage-bar i { display: block; height: 100%; background: var(--accent); border-radius: 2px; }
 .usage-empty { font-size: var(--fs-meta); }
+
+/* ---- Recipes and pages made in view (design/artefatos-de-perto, fase 3) ---- */
+.slash-mine {
+  margin-left: auto; flex: 0 0 auto; font-size: var(--fs-caps); color: var(--dim);
+  background: var(--panel-2); border-radius: 999px; padding: 1px 8px;
+}
+/* The recipe's questions: the permission card's grammar (a title, rows,
+   one action), in the accent: nothing is at risk, something is asked. */
+.msg.recipe { align-self: stretch; white-space: normal; word-break: normal; }
+.recipe-card {
+  border: 1px solid color-mix(in srgb, var(--accent) 45%, transparent); border-radius: 12px;
+  padding: 10px 12px 12px; background: color-mix(in srgb, var(--accent) 5%, transparent);
+  display: flex; flex-direction: column; gap: 10px;
+}
+.recipe-head { display: flex; align-items: center; gap: 8px; min-width: 0; color: var(--accent); }
+.recipe-cmd { font-family: var(--font-mono); font-size: var(--fs-ui); flex: 0 0 auto; }
+.recipe-desc { color: var(--dim); font-size: var(--fs-meta); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 1 1 auto; }
+.recipe-x { background: none; border: none; color: var(--dim); cursor: pointer; display: inline-flex; padding: 4px; border-radius: 6px; flex: 0 0 auto; }
+.recipe-x:hover { color: var(--text); background: var(--panel-2); }
+.recipe-request { color: var(--text); font-size: var(--fs-body); line-height: 1.5; white-space: pre-wrap; }
+.recipe-q { display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; }
+.recipe-label { flex: 0 0 96px; color: var(--text-strong); font-size: var(--fs-ui); }
+.recipe-opts { display: flex; flex-wrap: wrap; gap: 6px; flex: 1 1 240px; min-width: 0; }
+.recipe-opts button, .reply-options button {
+  min-height: 28px; padding: 3px 12px; border-radius: 999px; font: inherit; font-size: var(--fs-ui);
+  background: var(--panel-2); color: var(--text); border: 1px solid transparent; cursor: pointer; text-align: left;
+}
+.recipe-opts button:hover, .reply-options button:hover:not(:disabled) { border-color: var(--border-strong); color: var(--text-strong); }
+.recipe-opts button.on { background: color-mix(in srgb, var(--accent) 22%, transparent); border-color: var(--accent); color: var(--text-strong); }
+.recipe-foot { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.recipe-hint { color: var(--dim); font-size: var(--fs-meta); flex: 1 1 200px; min-width: 0; }
+.recipe-go {
+  height: 28px; padding: 0 14px; border-radius: 7px; font: inherit; font-size: var(--fs-ui); font-weight: 600;
+  background: var(--accent); color: #0b0e12; border: none; cursor: pointer; margin-left: auto;
+}
+.recipe-go:hover { background: color-mix(in srgb, var(--accent) 88%, #fff); }
+
+/* The choices a reply ends with: buttons under it. Under an older reply
+   they are what was offered then, and do nothing. */
+.reply-options { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; white-space: normal; word-break: normal; }
+.reply-options button { border-color: var(--border-strong); background: none; }
+.reply-options button:hover:not(:disabled) { background: var(--panel-2); border-color: var(--accent); }
+.reply-options.stale button { cursor: default; opacity: .5; }
+
+/* A page being made: the tab opens with the command, before the file. */
+.making { flex: 1; min-height: 0; display: flex; align-items: center; justify-content: center; padding: 24px; overflow: auto; }
+.making-card { width: min(420px, 100%); display: flex; flex-direction: column; gap: 12px; }
+.making-head { display: flex; align-items: center; gap: 8px; color: var(--text-strong); font-size: var(--fs-title); }
+.making-head b { font-family: var(--font-mono); font-weight: 600; }
+.making-request { margin: 0; color: var(--text); font-size: var(--fs-body); line-height: 1.5; white-space: pre-wrap; display: -webkit-box; -webkit-line-clamp: 5; -webkit-box-orient: vertical; overflow: hidden; }
+.making-doing, .page-presence { display: inline-flex; align-items: center; gap: 8px; color: var(--accent); font-size: var(--fs-ui); }
+.making-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--accent); animation: making-pulse 1.2s ease-in-out infinite; flex: 0 0 auto; }
+@keyframes making-pulse { 0%, 100% { opacity: .35; transform: scale(.8); } 50% { opacity: 1; transform: scale(1); } }
+.making-idle { color: var(--dim); font-size: var(--fs-ui); line-height: 1.5; }
+.making-hint { color: var(--dim); font-size: var(--fs-meta); }
+.making-parts { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.making-parts li {
+  border: 1px dashed var(--border-strong); border-radius: 8px; height: 30px;
+}
+.making-parts li:nth-child(2) { width: 82%; }
+.making-parts li:nth-child(3) { width: 64%; }
+.making-parts.live li { animation: making-part 2.4s ease-in-out infinite; }
+.making-parts.live li:nth-child(2) { animation-delay: .25s; }
+.making-parts.live li:nth-child(3) { animation-delay: .5s; }
+.making-parts.live li:nth-child(4) { animation-delay: .75s; }
+.making-parts.live li:nth-child(n+5) { animation-delay: 1s; }
+@keyframes making-part { 0%, 100% { opacity: .55; } 50% { opacity: 1; } }
+.making-icon { animation: making-part 1.6s ease-in-out infinite; }
+/* Over a page the agent wrote this turn: what it is doing to it now. */
+.sidepanel-slot { position: relative; }
+.page-presence {
+  position: absolute; top: 92px; left: 50%; transform: translateX(-50%); z-index: 6; pointer-events: none;
+  background: color-mix(in srgb, var(--panel) 92%, transparent); border: 1px solid color-mix(in srgb, var(--accent) 45%, transparent);
+  border-radius: 999px; padding: 4px 12px; box-shadow: 0 4px 16px rgba(0,0,0,.35); white-space: nowrap;
+}
+.canvas-todo { margin-left: 8px; font-size: var(--fs-caps); color: var(--warn); border: 1px dashed currentColor; border-radius: 999px; padding: 0 7px; }
+@media (prefers-reduced-motion: reduce) {
+  .making-dot, .making-parts.live li, .making-icon { animation: none; }
+}
