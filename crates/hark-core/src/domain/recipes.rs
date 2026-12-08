@@ -226,6 +226,7 @@ const DESIGN: &str = "A página é um design: um `.html` com `<meta name=\"hark-
 - Cada tela do pedido é uma prancha: `<section data-artboard=\"Nome\">`, filha direta do `<body>`. Um fluxo são os seus passos; um componente são os seus estados e variações. De três a oito pranchas.\n\
 - Esqueleto: todas as pranchas com o nome e `data-todo`, vazias: `<section data-artboard=\"Pagamento\" data-todo></section>`. O `<style>` da página inteira já vai nesta primeira escrita.\n\
 - Ao desenhar uma prancha, tire o `data-todo` dela.\n\
+- As peças de cada prancha levam nome: `data-part=\"Botão pagar\"` no botão, no card, no bloco. É por ele que um comentário aponta a peça.\n\
 - Texto de verdade, do assunto do pedido; nada de lorem ipsum. Dados de exemplo são inventados, e o relatório diz isso.";
 
 const SLIDES_PT: &str = "---\ncommand: slides\nkind: slides\ndescription: Uma apresentação, slide a slide\nparts: slides\nquestions:\n  - Tamanho: [Curta (5 slides), Média (10 slides), Longa (15 slides)]\n  - Tom: [Sóbrio, Vivo]\n---\n";
@@ -317,6 +318,12 @@ mod tests {
         assert_eq!(builtin(false)[0].questions[0].label, "Tamanho");
         // The script is the agent's: the same in both.
         assert_eq!(builtin(true)[0].script, builtin(false)[0].script);
+    }
+
+    #[test]
+    fn the_design_recipe_asks_for_named_pieces() {
+        // A comment on a piece says it by its name (domain::comments, Anchor::Element).
+        assert!(DESIGN.contains("data-part=\"Botão pagar\""), "{DESIGN}");
     }
 
     #[test]

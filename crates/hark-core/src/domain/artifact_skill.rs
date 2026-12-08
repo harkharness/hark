@@ -82,7 +82,10 @@ forma tanto quanto no conteúdo:
   cada um desenhado no tamanho do canvas; uma tela de outro tamanho diz
   o seu, `data-size="390x844"`. O Hark mostra todas lado a lado, cada
   uma sob o seu nome, e abre uma por vez para editar e comentar; não
-  escreva navegação entre elas. A página roda num iframe isolado, sem
+  escreva navegação entre elas. Num design e num deck, dê nome às peças
+  que alguém pode querer apontar (um botão, um card, um bloco):
+  `data-part="Botão pagar"`. É por esse nome que um comentário diz qual
+  peça mudar, e é por ele que você a acha no arquivo. A página roda num iframe isolado, sem
   acesso ao Hark; um documento html abre com scripts desligados.
 - Em qualquer formato: o título da página é o que a árvore mostra —
   escolha um que diga o assunto ("Home do workspace", "ADR 004: janela
@@ -278,6 +281,13 @@ mod tests {
         assert!(md.contains("data-artboard=\"Nome\""), "the mark, with its name: {md}");
         assert!(md.contains("data-size=\"390x844\""), "a screen of another size says so: {md}");
         assert!(md.contains("filhos diretos do `<body>`"), "where the marked sections sit: {md}");
+    }
+
+    #[test]
+    fn the_skill_asks_for_a_name_on_the_pieces_a_person_points_at() {
+        let md = skill_md("/Users/x/.hark/artifacts");
+        // A comment on a piece says it by this name; without one it is "div[3] › span[1]".
+        assert!(md.contains("data-part=\"Botão pagar\""), "the mark, with an example: {md}");
     }
 
     #[test]
