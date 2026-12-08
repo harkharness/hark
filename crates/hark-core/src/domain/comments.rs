@@ -64,7 +64,7 @@ pub enum Anchor {
 /// Text that came from a page, made safe to sit inside one of Hark's own
 /// sentences: one line, nothing invisible, no way to close the quote it
 /// is put in, and short.
-fn quoted(text: &str, max: usize) -> String {
+pub(crate) fn quoted(text: &str, max: usize) -> String {
     let hidden = |c: char| c.is_control() || matches!(c, '\u{00ad}' | '\u{200b}'..='\u{200f}' | '\u{202a}'..='\u{202e}' | '\u{2060}'..='\u{206f}' | '\u{feff}');
     let line: String = text.chars().map(|c| if c.is_whitespace() { ' ' } else { c }).filter(|c| !hidden(*c)).collect();
     let line = line.split_whitespace().collect::<Vec<_>>().join(" ").replace('«', "‹").replace('»', "›");
