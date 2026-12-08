@@ -67,7 +67,11 @@ src/
     SharePopover.tsx  share on a chat or a page: local rows, honest footer
     DiffPanel.tsx     the workspace diff: changed files, one open, seen ticks
     BrowserPanel.tsx  the browser's bar; the page is a child webview the
-                      panel keeps glued to its body (browser_* commands)
+                      panel keeps glued to its body (browser_* commands).
+                      Marking: the shell runs Hark's marker in the page
+                      and reads the marks back through a guard
+                      (domain::browser_marks, browser_mark.js beside it);
+                      lib/browserMarks.ts makes them the chat's draft
     Artifacts.tsx     the documentation tree, a space's home, the open page
                       (html in a sandboxed frame) and the Links rail panel
     PageBar.tsx       a page's one-row bar (the name is a menu) and the

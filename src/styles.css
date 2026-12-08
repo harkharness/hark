@@ -3367,6 +3367,11 @@ button.scope-chip.pick > svg:last-child { color: var(--dim); }
 }
 .browser-url:focus { border-color: var(--accent); }
 .browser-error { padding: 6px 10px; color: var(--err); font-size: var(--fs-meta); }
+/* Marking: the toggle lit, what to do while nothing is marked, and the way to the chat. */
+.browser-bar .frame-ctl.on { background: color-mix(in srgb, var(--accent) 22%, var(--panel)); color: var(--accent); }
+.browser-note { padding: 5px 10px; font-size: var(--fs-meta); color: var(--accent); background: color-mix(in srgb, var(--accent) 8%, transparent); border-bottom: 1px solid var(--border); }
+.browser-add { flex: 0 0 auto; height: 24px; padding: 0 10px; border: 0; border-radius: 7px; cursor: pointer; white-space: nowrap; background: var(--accent); color: #fff; font: inherit; font-size: var(--fs-meta); font-weight: 600; }
+.browser-add:hover { filter: brightness(1.1); }
 .browser-body { flex: 1; min-height: 0; display: flex; align-items: center; justify-content: center; font-size: var(--fs-ui); background: var(--bg-deep); }
 
 /* ---- voice landed elsewhere: the row pulses, the line offers the way ---- */

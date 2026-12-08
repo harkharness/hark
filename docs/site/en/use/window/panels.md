@@ -23,7 +23,9 @@ The project tree on the left, tabs for open files, an editor with save (`Cmd+S`)
 
 ## The browser
 
-A real page beside the chat, in a webview of its own: its own origin, cookies and history, and no way to reach Hark. The bar is Hark's (back, forward, reload, the address, open outside); the page is whatever you point it at. One page per window, remembered per chat.
+A real page beside the chat, in a webview of its own: its own origin, cookies and history, and no way to reach Hark. The bar is Hark's (back, forward, reload, the address, mark, open outside); the page is whatever you point it at. One page per window, remembered per chat.
+
+**Mark** turns clicks into marks. With it on, a click in the page marks an element, numbered, instead of following a link or pressing a button; another click unmarks it. **Add to the chat** puts what is marked in the chat's field as text: the address, then each element's name, its words and the start of its html. You write the request under it and send it; nothing is sent by itself. Going to another page ends the marking.
 
 ## The artifact pane
 

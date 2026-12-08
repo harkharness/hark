@@ -792,6 +792,11 @@ const C: Record<string, (a: Args) => unknown> = {
   browser_navigate: () => undefined,
   browser_history: () => undefined,
   browser_url_now: () => null,
+  // Marking on: as if two elements of the page had been clicked.
+  browser_mark: (a) => {
+    if (a?.on) window.setTimeout(() => demoEmit("hark-browser-marks", { marks: [{ path: ["#rotate"], text: "Rotate now", html: '<button id="rotate" class="btn primary">' }, { path: ["main[1]", "h1[1]"], text: "Signing keys" }] }), 400);
+    return undefined;
+  },
   browser_close: () => undefined,
   browser_hide: () => undefined,
   browser_show: () => undefined,

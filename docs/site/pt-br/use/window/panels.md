@@ -5,7 +5,7 @@ sidebar:
   order: 2
 banner:
   content: "<b>O Hark está em desenvolvimento.</b> A maior parte dos testes até agora foi feita com o CLI do Claude Code no macOS. Usa outro agente ou sistema? <a href=\"/docs/pt-br/build/testing-other-agents-and-oss/\">Ajude a testar.</a>"
-source_hash: 8ab1bbf2f3a3
+source_hash: 2e0c05b81302
 ---
 
 Cada chat tem um painel lateral, uma faixa de abas à direita do chat e da sua barra de sessão, como no app do Claude Code. Uma página, um shell, os arquivos, o navegador: cada um abre como aba, e a que está na tela tem a altura inteira do painel. Várias páginas ficam abertas lado a lado, e cada shell é uma aba própria. Um botão no topo do chat mostra e esconde o painel (`⌘.`); sem nada aberto o painel é um lançador que lista o que pode abrir ali, cada item com seu atalho (`⌘J` um terminal, `⇧⌘F` os arquivos, `⇧⌘B` o navegador), e o `+` da faixa é a mesma lista em forma de menu. Uma aba fecha no `×` ou com o botão do meio e arrasta para outro lugar; as setas à direita fazem o painel tomar a janela. As abas pertencem ao chat em que foram abertas: volte a um chat e suas páginas e seu arquivo aberto estão lá, e outro chat tem as suas. Um shell é um processo, então não é reaberto sozinho.
@@ -24,7 +24,9 @@ A árvore do projeto à esquerda, abas para os arquivos abertos, um editor com s
 
 ## O navegador
 
-Uma página de verdade ao lado do chat, em uma webview própria: sua própria origem, cookies e histórico, e nenhum caminho para alcançar o Hark. A barra é do Hark (voltar, avançar, recarregar, o endereço, abrir fora); a página é o que você apontar. Uma página por janela, lembrada por chat.
+Uma página de verdade ao lado do chat, em uma webview própria: sua própria origem, cookies e histórico, e nenhum caminho para alcançar o Hark. A barra é do Hark (voltar, avançar, recarregar, o endereço, marcar, abrir fora); a página é o que você apontar. Uma página por janela, lembrada por chat.
+
+**Marcar** transforma cliques em marcações. Com ele ligado, um clique na página marca um elemento, numerado, em vez de seguir um link ou apertar um botão; outro clique desmarca. **Adicionar à conversa** põe o que está marcado no campo do chat como texto: o endereço, depois o nome de cada elemento, suas palavras e o começo do seu html. Você escreve o pedido embaixo e envia; nada é enviado sozinho. Ir para outra página encerra a marcação.
 
 ## O painel de artefato
 

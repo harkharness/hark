@@ -4796,6 +4796,29 @@ fn repo_diff(workspace: String, path: String) -> Result<String, String> {
 
 const BROWSER_LABEL: &str = "browser";
 
+/// The marking that is on in the browser panel's page, by its token. A
+/// page reaches nothing of Hark's, so the marks come back as an address
+/// of Hark's own scheme the page tries to go to: the trip is cancelled
+/// here, and what the address carries is read by a guard
+/// (`domain::browser_marks`), only while this holds the token it names.
+#[derive(Default)]
+struct BrowserMarking(Mutex<Option<String>>);
+
+/// A number for one turn of marking: nobody chose it and nothing of the
+/// page's is in it.
+fn mark_token() -> String {
+    use std::hash::{BuildHasher, Hasher};
+    let part = || std::collections::hash_map::RandomState::new().build_hasher().finish();
+    format!("{:016x}{:016x}", part(), part())
+}
+
+/// The page is another page now, or none: its marker went with it.
+fn browser_marking_off(app: &AppHandle) {
+    if let Ok(mut held) = app.state::<BrowserMarking>().0.lock() {
+        *held = None;
+    }
+}
+
 /// On Linux Tauri packs a child webview into the window's vertical GTK
 /// box, where it stacks under the app at full width and no bounds can
 /// move it; and under Wayland no window can be placed by its client, so
@@ -4925,12 +4948,28 @@ fn browser_open(app: AppHandle, url: String, x: f64, y: f64, w: f64, h: f64) -> 
     let url = browser_url(&url)?;
     if let Some(existing) = app.get_webview(BROWSER_LABEL) {
         browser_put(&app, &existing, x, y, w, h)?;
+        browser_marking_off(&app);
         existing.navigate(url).map_err(|e| e.to_string())?;
         return existing.show().map_err(|e| e.to_string());
     }
     let main = app.get_webview_window("main").ok_or("no main window")?;
     let window: tauri::Window = main.as_ref().window();
-    let builder = tauri::webview::WebviewBuilder::new(BROWSER_LABEL, tauri::WebviewUrl::External(url)).zoom_hotkeys_enabled(true);
+    browser_marking_off(&app);
+    let heard = app.clone();
+    let builder = tauri::webview::WebviewBuilder::new(BROWSER_LABEL, tauri::WebviewUrl::External(url)).zoom_hotkeys_enabled(true).on_navigation(move |to| {
+        use hark_core::domain::browser_marks;
+        if to.scheme() != browser_marks::SCHEME {
+            return true;
+        }
+        // Hark's own scheme is never a place to go. What the address
+        // carries is the page's word: read by the guard, and only while
+        // the person has marking on.
+        let token = heard.state::<BrowserMarking>().0.lock().ok().and_then(|held| held.clone());
+        if let Some(marks) = browser_marks::read(to.as_str(), token.as_deref()) {
+            let _ = heard.emit("hark-browser-marks", serde_json::json!({ "marks": marks }));
+        }
+        false
+    });
     let wv = window
         .add_child(builder, tauri::LogicalPosition { x, y }, tauri::LogicalSize { width: w.max(1.0), height: h.max(1.0) })
         .map_err(|e| e.to_string())?;
@@ -4954,13 +4993,33 @@ fn browser_bounds(app: AppHandle, x: f64, y: f64, w: f64, h: f64) -> Result<(), 
 #[tauri::command]
 fn browser_navigate(app: AppHandle, url: String) -> Result<(), String> {
     let wv = app.get_webview(BROWSER_LABEL).ok_or("browser closed")?;
+    browser_marking_off(&app);
     wv.navigate(browser_url(&url)?).map_err(|e| e.to_string())
+}
+
+/// Marking on or off in the page: on, Hark's marker is evaluated there
+/// with a new token; off, the marker cleans up after itself and nothing
+/// the page says is read any more. The script is Hark's own text and the
+/// token is the only thing put into it.
+#[tauri::command]
+fn browser_mark(app: AppHandle, on: bool) -> Result<(), String> {
+    use hark_core::domain::browser_marks;
+    let wv = app.get_webview(BROWSER_LABEL).ok_or("browser closed")?;
+    if !on {
+        browser_marking_off(&app);
+        return wv.eval(browser_marks::SCRIPT_OFF).map_err(|e| e.to_string());
+    }
+    let token = mark_token();
+    let js = browser_marks::script(&token).ok_or("marking: no token")?;
+    *app.state::<BrowserMarking>().0.lock().map_err(|e| e.to_string())? = Some(token);
+    wv.eval(js).map_err(|e| e.to_string())
 }
 
 /// Back, forward or reload: history lives in the page's webview.
 #[tauri::command]
 fn browser_history(app: AppHandle, action: String) -> Result<(), String> {
     let wv = app.get_webview(BROWSER_LABEL).ok_or("browser closed")?;
+    browser_marking_off(&app);
     let js = match action.as_str() {
         "back" => "history.back()",
         "forward" => "history.forward()",
@@ -4993,6 +5052,7 @@ fn browser_show(app: AppHandle) -> Result<(), String> {
 
 #[tauri::command]
 fn browser_close(app: AppHandle) -> Result<(), String> {
+    browser_marking_off(&app);
     let Some(wv) = app.get_webview(BROWSER_LABEL) else { return Ok(()) };
     wv.close().map_err(|e| e.to_string())
 }
@@ -6987,6 +7047,7 @@ pub fn run() {
             }
         })
         .manage(terminal::Terminals::default())
+        .manage(BrowserMarking::default())
         .manage(shell::ShellRuns::default())
         .manage(voice::ActiveContext::default())
         .manage(SlashRegistry::default())
@@ -7128,6 +7189,7 @@ pub fn run() {
             browser_navigate,
             browser_history,
             browser_url_now,
+            browser_mark,
             browser_hide,
             browser_show,
             browser_close,

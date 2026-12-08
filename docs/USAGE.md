@@ -479,7 +479,13 @@ reads like the terminal you already use:
   webview of its own — its own origin, cookies and history, and no way to
   reach Hark. The bar is Hark's (back, forward, reload, the address, open
   outside); the page is whatever you point it at. One page per window,
-  remembered per chat, closed with the panel.
+  remembered per chat, closed with the panel. **Mark** in the bar turns
+  clicks into marks: a click in the page marks an element (numbered,
+  another click unmarks it) instead of following a link or pressing a
+  button, and **Add to the chat** puts what is marked in the chat's
+  field as text: the address, then each element's name, its words and
+  the start of its html. You write the request under it and send it;
+  nothing is sent by itself. Going to another page ends the marking.
 - **The board, filtered** to that project, plus what the project has spent.
 
 ## Dispatching work

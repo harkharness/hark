@@ -74,6 +74,18 @@ Also by design:
   answer: it loads a copy with the page's scripts taken out and a
   policy, placed before anything the page says, that runs only the
   script carrying a number of that view. Hark's picker carries it.
+- A page in the browser panel still has no way to call Hark. Marking
+  works the other way round: Hark evaluates its own marker in the page,
+  a script of Hark's with nothing put into it but a number made for
+  that turn of marking, and the page answers the only way it can, by
+  trying to go to an address of a scheme only Hark reads. That trip is
+  always cancelled. The address is read only while you have marking on
+  and only with that turn's number, as a list of at most twenty marks,
+  each a few short lines with nothing invisible in them. The marker
+  shares the page with the page's own scripts, so what arrives is
+  treated as the page's word: it becomes a draft in the chat's field,
+  quoted, which you read and send or do not. It is never sent, opened
+  or run by itself.
 - The window's policy lets no inline script run, and a page's frame
   inherits it. Hark's own frame scripts are let in one by one, by the
   hash of their text; a test keeps that list in step with the code.

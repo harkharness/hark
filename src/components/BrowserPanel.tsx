@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from "react";
-import { ArrowLeft, ArrowRight, ExternalLink, RotateCw } from "lucide-react";
+import { ArrowLeft, ArrowRight, ExternalLink, RotateCw, SquareMousePointer } from "lucide-react";
 import * as ipc from "../lib/ipc";
+import { listen } from "../lib/events";
+import { marksFrom, marksText, type BrowserMark } from "../lib/browserMarks";
 import { t } from "../lib/i18n";
 
 const LAST_URL_KEY = "hark.browser.url";
@@ -16,8 +18,24 @@ const DEFAULT_URL = "https://harkharness.web.app";
  * to say so: `hidden` hides the page (it stays loaded, where it was) and
  * showing it again loads nothing. Behind another tab from the start, it
  * opens no page at all until its turn comes.
+ *
+ * Marking (design/artefatos-de-perto, D5: as text first): with "Mark"
+ * on, a click in the page marks an element instead of reaching the
+ * page, and "Add to the chat" puts what is marked in the chat's field
+ * as text: the address, each element's name, words and the start of its
+ * html. The page still cannot call Hark: the shell runs Hark's marker in
+ * it and reads what comes back through a guard (domain::browser_marks).
  */
-export default function BrowserPanel({ storageKey = "", hidden = false }: { storageKey?: string; hidden?: boolean }) {
+export default function BrowserPanel({
+  storageKey = "",
+  hidden = false,
+  onTalk,
+}: {
+  storageKey?: string;
+  hidden?: boolean;
+  /** What is marked goes to the field of the chat beside the page. Absent where there is none. */
+  onTalk?: (text: string) => void;
+}) {
   const urlKey = `${LAST_URL_KEY}.${storageKey}`;
   const bodyRef = useRef<HTMLDivElement>(null);
   const [url, setUrl] = useState(() => {
@@ -34,6 +52,35 @@ export default function BrowserPanel({ storageKey = "", hidden = false }: { stor
   const asked = useRef(false);
   const hiddenRef = useRef(hidden);
   hiddenRef.current = hidden;
+  const urlRef = useRef(url);
+  urlRef.current = url;
+  // Marking: on or off, and what the page said is marked.
+  const [marking, setMarking] = useState(false);
+  const [marks, setMarks] = useState<BrowserMark[]>([]);
+  const markingRef = useRef(false);
+  markingRef.current = marking;
+  /** Another page has no marker and no marks. */
+  const unmarked = () => {
+    setMarking(false);
+    setMarks([]);
+  };
+  const setMark = (on: boolean) => {
+    setMarking(on);
+    setMarks([]);
+    ipc.browserMark(on).catch((err) => {
+      unmarked();
+      if (on) setError(String(err));
+    });
+  };
+  useEffect(() => {
+    // Marks are heard only while marking is on here too.
+    const un = listen<unknown>("hark-browser-marks", (e) => {
+      if (markingRef.current) setMarks(marksFrom(e.payload));
+    });
+    return () => {
+      void un.then((off) => off());
+    };
+  }, []);
 
   const rect = () => {
     const r = bodyRef.current?.getBoundingClientRect();
@@ -96,7 +143,12 @@ export default function BrowserPanel({ storageKey = "", hidden = false }: { stor
       void ipc
         .browserUrlNow()
         .then((now) => {
-          if (now && now !== url) {
+          if (now && now !== urlRef.current) {
+            // The page went somewhere else: its marker went with it.
+            if (markingRef.current) {
+              unmarked();
+              void ipc.browserMark(false).catch(() => {});
+            }
             setUrl(now);
             setDraft((d) => (document.activeElement?.classList.contains("browser-url") ? d : now));
             try {
@@ -121,6 +173,7 @@ export default function BrowserPanel({ storageKey = "", hidden = false }: { stor
 
   function go(target: string) {
     setError(null);
+    unmarked();
     ipc
       .browserNavigate(target)
       .then(() => setUrl(target))
@@ -130,13 +183,13 @@ export default function BrowserPanel({ storageKey = "", hidden = false }: { stor
   return (
     <div className="browser-panel">
       <div className="browser-bar">
-        <button className="frame-ctl" title={t("browser_back")} onClick={() => void ipc.browserHistory("back").catch(() => {})}>
+        <button className="frame-ctl" title={t("browser_back")} onClick={() => { unmarked(); void ipc.browserHistory("back").catch(() => {}); }}>
           <ArrowLeft size={13} />
         </button>
-        <button className="frame-ctl" title={t("browser_forward")} onClick={() => void ipc.browserHistory("forward").catch(() => {})}>
+        <button className="frame-ctl" title={t("browser_forward")} onClick={() => { unmarked(); void ipc.browserHistory("forward").catch(() => {}); }}>
           <ArrowRight size={13} />
         </button>
-        <button className="frame-ctl" title={t("browser_reload")} onClick={() => void ipc.browserHistory("reload").catch(() => {})}>
+        <button className="frame-ctl" title={t("browser_reload")} onClick={() => { unmarked(); void ipc.browserHistory("reload").catch(() => {}); }}>
           <RotateCw size={13} />
         </button>
         <input
@@ -150,11 +203,29 @@ export default function BrowserPanel({ storageKey = "", hidden = false }: { stor
           }}
           onFocus={(e) => e.currentTarget.select()}
         />
+        {onTalk && (
+          <button className={`frame-ctl ${marking ? "on" : ""}`} aria-label={t("browser_mark")} aria-pressed={marking} title={`${t("browser_mark")} · ${t("browser_mark_hint")}`} onClick={() => setMark(!marking)}>
+            <SquareMousePointer size={13} />
+          </button>
+        )}
+        {onTalk && marking && marks.length > 0 && (
+          <button
+            className="browser-add"
+            title={t("browser_mark_add_hint")}
+            onClick={() => {
+              onTalk(marksText(url, marks));
+              setMark(false);
+            }}
+          >
+            {t("browser_mark_add", { n: marks.length })}
+          </button>
+        )}
         <button className="frame-ctl" title={t("browser_external")} onClick={() => void ipc.openExternal(url).catch(() => {})}>
           <ExternalLink size={13} />
         </button>
       </div>
       {error && <div className="browser-error">{error}</div>}
+      {marking && marks.length === 0 && <div className="browser-note">{t("browser_mark_on")}</div>}
       <div className="browser-body" ref={bodyRef}>
         <span className="dim">{t("browser_hint")}</span>
       </div>

@@ -4188,7 +4188,7 @@ export default function App({
         )}
         {railHas("browser") && (
           <div className="sidepanel-slot" style={activeTab?.kind === "browser" ? undefined : { display: "none" }}>
-            <BrowserPanel key={threadKey} storageKey={threadKey} hidden={activeTab?.kind !== "browser"} />
+            <BrowserPanel key={threadKey} storageKey={threadKey} hidden={activeTab?.kind !== "browser"} onTalk={(text) => setComposerPrefill({ text, nonce: Date.now() })} />
           </div>
         )}
         {activeTab?.kind === "board" && (

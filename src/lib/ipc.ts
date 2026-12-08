@@ -34,6 +34,8 @@ export const browserBounds = (x: number, y: number, w: number, h: number) => inv
 export const browserNavigate = (url: string) => invoke("browser_navigate", { url });
 export const browserHistory = (action: "back" | "forward" | "reload") => invoke("browser_history", { action });
 export const browserUrlNow = () => invoke<string | null>("browser_url_now");
+/** Marking on or off in the page: clicks mark elements, and the marks come back as the `hark-browser-marks` event. */
+export const browserMark = (on: boolean) => invoke("browser_mark", { on });
 export const browserClose = () => invoke("browser_close");
 /** Hide the page without unloading it (its tab is behind another), and
  *  bring it back as it was. */
