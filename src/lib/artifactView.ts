@@ -146,12 +146,112 @@ const EDIT_RUNTIME = `<style data-hark-edit>
 })();
 </script>`;
 
+/** Hark's piece picker: the window asks what element sits at a point
+ *  (`pick`, and `up` parents above it) or where a piece it knew is now
+ *  (`locate`: by its path first, then by its words), and the frame
+ *  answers with text and measures. Nothing the frame says is acted on:
+ *  the window reads it as data (lib/piece). A piece's path is the labels
+ *  on the way to it, from the outside in (`data-artboard`, `data-part`),
+ *  and under the innermost label the tag and its order (`button[1]`). */
+const PICK_RUNTIME = `<script data-hark-pick>
+(function () {
+  function clean(s, n) { return String(s == null ? '' : s).replace(/\\s+/g, ' ').trim().slice(0, n); }
+  function label(el) { var l = el.getAttribute('data-part') || el.getAttribute('data-artboard'); return l ? clean(l, 60) : ''; }
+  function nth(el) { var i = 1, s = el; while ((s = s.previousElementSibling)) if (s.tagName === el.tagName) i++; return el.tagName.toLowerCase() + '[' + i + ']'; }
+  function path(el) {
+    var named = [], tail = [], below = true, cur = el;
+    while (cur && cur !== document.body && cur !== document.documentElement) {
+      var l = label(cur);
+      if (l) { named.unshift(l); below = false; } else if (below) tail.unshift(nth(cur));
+      cur = cur.parentElement;
+    }
+    var all = named.concat(tail);
+    return all.length > 12 ? [] : all;
+  }
+  function box(el) { var r = el.getBoundingClientRect(); return { x: r.left, y: r.top, w: r.width, h: r.height }; }
+  function describe(el) {
+    var open = el.outerHTML || '', gt = open.indexOf('>');
+    return { path: path(el), text: clean(el.innerText, 160), html: clean(gt >= 0 ? open.slice(0, gt + 1).replace(/\\sdata-hark-[a-z-]+(="[^"]*")?/g, '') : '', 200), box: box(el) };
+  }
+  function step(cur, seg) {
+    var m = /^([a-z][a-z0-9-]*)\\[(\\d+)\\]$/.exec(seg);
+    if (m) { var n = 0; for (var k = cur.firstElementChild; k; k = k.nextElementSibling) if (k.tagName.toLowerCase() === m[1] && ++n === Number(m[2])) return k; return null; }
+    var all = cur.querySelectorAll('[data-part],[data-artboard]');
+    for (var i = 0; i < all.length; i++) if (label(all[i]) === seg) return all[i];
+    return null;
+  }
+  function byPath(p) { var cur = document.body; for (var i = 0; i < p.length && cur; i++) cur = step(cur, String(p[i])); return cur === document.body ? null : cur; }
+  function byText(t) {
+    if (!t) return null;
+    var hit = null, all = document.body.querySelectorAll('*');
+    for (var i = 0; i < all.length; i++) { var el = all[i]; if (el.tagName !== 'SCRIPT' && el.tagName !== 'STYLE' && clean(el.innerText, 160) === t) hit = el; }
+    return hit;
+  }
+  function seen(el) { if (!el) return null; var b = box(el); return b.w > 0 && b.h > 0 ? b : null; }
+  // Where the page is scrolled to: what the window drew over it moves along.
+  function view() { parent.postMessage({ hark: 'view', sx: window.scrollX, sy: window.scrollY }, '*'); }
+  var telling = false;
+  function tell() { if (telling) return; telling = true; requestAnimationFrame(function () { telling = false; view(); }); }
+  window.addEventListener('scroll', tell, true);
+  window.addEventListener('resize', tell);
+  window.addEventListener('message', function (e) {
+    var m = e.data || {};
+    if (m.hark === 'view') view();
+    // The window's layer is over the page while a piece is picked: it hands the wheel down.
+    if (m.hark === 'scroll') window.scrollBy(Number(m.dx) || 0, Number(m.dy) || 0);
+    if (m.hark === 'pick') {
+      var el = document.elementFromPoint(m.x, m.y), up = Number(m.up) || 0;
+      if (!el || el === document.documentElement || el === document.body) { parent.postMessage({ hark: 'pick', id: m.id, piece: null }, '*'); return; }
+      while (up-- > 0 && el.parentElement && el.parentElement !== document.body) el = el.parentElement;
+      parent.postMessage({ hark: 'pick', id: m.id, piece: describe(el) }, '*');
+    }
+    if (m.hark === 'locate') {
+      var p = Array.isArray(m.path) ? m.path : [];
+      var found = p.length ? seen(byPath(p)) : null, by = found ? 'path' : null;
+      if (!found) { found = seen(byText(typeof m.text === 'string' ? clean(m.text, 160) : '')); by = found ? 'text' : null; }
+      parent.postMessage({ hark: 'locate', id: m.id, box: found, by: by }, '*');
+    }
+  });
+  view();
+})();
+</script>`;
+
+/**
+ * A page with Hark's script as the only script that runs. The page's own
+ * `<script>` blocks are taken out, and a rule placed before anything the
+ * page says (Content-Security-Policy, by nonce) refuses what is left of
+ * it: inline handlers (`onclick`), `javascript:` links, a script tag a
+ * broken page managed to keep. Hark's script carries the nonce.
+ *
+ * This is what lets a piece be picked on a page whose scripts are off:
+ * the frame must run *a* script to answer, and it must not be the
+ * page's. The rule goes after the doctype (before it, the page would
+ * fall into quirks mode and be drawn differently).
+ */
+export function guardedDocument(html: string, runtime: string, nonce: string): string {
+  if (!/^[A-Za-z0-9_-]{1,64}$/.test(nonce)) throw new Error("guardedDocument: a nonce is letters, digits, - and _");
+  const rule = `<meta http-equiv="Content-Security-Policy" content="script-src 'nonce-${nonce}'; object-src 'none'">`;
+  const clean = withoutScripts(html);
+  const mine = runtime.replace(/<script(?=[\s>])/g, `<script nonce="${nonce}"`);
+  const first = /<head(\s[^>]*)?>/i.exec(clean) ?? /<html(\s[^>]*)?>/i.exec(clean) ?? /^\s*<!doctype[^>]*>/i.exec(clean);
+  const at = first ? first.index + first[0].length : 0;
+  const ruled = clean.slice(0, at) + rule + clean.slice(at);
+  const end = ruled.search(/<\/body>/i);
+  return end >= 0 ? ruled.slice(0, end) + mine + ruled.slice(end) : ruled + mine;
+}
+
+/** What each viewer loads to let a piece be picked with the page's scripts off. */
+export const pickDocument = (html: string, nonce: string) => guardedDocument(html, PICK_RUNTIME, nonce);
+export const pickCanvasDocument = (html: string, nonce: string) => guardedDocument(html, PICK_RUNTIME + WHEEL_RUNTIME, nonce);
+export const pickDeckDocument = (html: string, nonce: string) => guardedDocument(html, DECK_RUNTIME + PICK_RUNTIME, nonce);
+
 /** The document a frame loads when the person may edit words in place:
  *  the page with Hark's edit runtime at the end of the body. */
 export function editableDocument(html: string): string {
   const at = html.search(/<\/body>/i);
-  if (at >= 0) return html.slice(0, at) + EDIT_RUNTIME + html.slice(at);
-  return html + EDIT_RUNTIME;
+  const runtime = EDIT_RUNTIME + PICK_RUNTIME;
+  if (at >= 0) return html.slice(0, at) + runtime + html.slice(at);
+  return html + runtime;
 }
 
 /** Over a frame the wheel belongs to the frame: the window never hears
@@ -171,7 +271,7 @@ const WHEEL_RUNTIME = `<script data-hark-wheel>
  *  document or a deck never gets this: a document scrolls by itself. */
 export function canvasDocument(html: string): string {
   const at = html.search(/<\/body>/i);
-  const runtime = EDIT_RUNTIME + WHEEL_RUNTIME;
+  const runtime = EDIT_RUNTIME + WHEEL_RUNTIME + PICK_RUNTIME;
   if (at >= 0) return html.slice(0, at) + runtime + html.slice(at);
   return html + runtime;
 }
@@ -199,10 +299,18 @@ export function withoutScripts(html: string): string {
  *  Hark's runtime at the end of the body (the slides exist by then). */
 export function deckDocument(html: string): string {
   const clean = withoutScripts(html);
-  const runtime = DECK_RUNTIME + EDIT_RUNTIME;
+  const runtime = DECK_RUNTIME + EDIT_RUNTIME + PICK_RUNTIME;
   const at = clean.search(/<\/body>/i);
   if (at >= 0) return clean.slice(0, at) + runtime + clean.slice(at);
   return clean + runtime;
+}
+
+/** The text of every inline script Hark puts in a frame. The window's
+ *  policy names each by its hash (lib/frameCsp.test keeps them in step):
+ *  a frame inherits that policy, and nothing else inline runs under it. */
+export function frameScripts(): string[] {
+  const all = DECK_RUNTIME + EDIT_RUNTIME + WHEEL_RUNTIME + PICK_RUNTIME;
+  return [...all.matchAll(/<script[^>]*>([\s\S]*?)<\/script>/g)].map((m) => m[1]);
 }
 
 /** A design says its size with <meta name="hark-canvas" content="WxH">. */

@@ -273,11 +273,12 @@ people is a JSON merge conflict like any other.
   name: one file, several screens. A click on a name opens that artboard
   alone, where it is edited and marked, with arrows to the next one.
 - **The palette** floats under a deck, a design or an html document:
-  select, the hand (designs only), pen, rectangle, text, the comments,
-  and **Talk**. Pen, rectangle and text draw a mark for a comment; they
-  never change the page. Talk puts the page's link, and what is marked
-  on it, in the field of the chat beside the page (in the full artifacts
-  view it asks which chat).
+  select, the hand (designs only), the piece, pen, rectangle, text, the
+  comments, and **Talk**. The piece points at an element of the page
+  (the button, the card, the heading) and pen, rectangle and text draw a
+  mark, each for a comment; none of them changes the page. Talk puts the
+  page's link, and what is marked on it, in the field of the chat beside
+  the page (in the full artifacts view it asks which chat).
 - **The view is documentation, not a chat.** There is no composer here.
   "Levar para…" on a page offers Hark, the chat it was born in, recent
   chats or a new one, and puts the page's link in that chat's field;
@@ -365,6 +366,16 @@ people is a JSON merge conflict like any other.
   the words under it named ("the region at (99, 59), 537×147 px on
   slide 1, over «Billing v2»", or "…on the artboard «Checkout»").
   Open marks stay drawn over the page, numbered like their comments.
+  The **piece** tool comments on an element instead of a place: the
+  page shows what is under the pointer, a click picks it, and a second
+  click on the same piece climbs to the one around it. The anchor is
+  the piece's name ("the piece «Checkout › Pay button», reading «Pay
+  now»"): the names a page gives its parts with `data-part`, and the
+  tag and its order where it gives none. A request about a piece goes
+  with the start of its html, so the agent finds it in the file. When
+  the page changes, the comment follows its piece; a piece that is gone
+  stays marked where it was, dashed. It works with the page's scripts
+  off: only Hark's picker runs in the frame then.
 - **Versions and marked changes.** A page keeps the versions you saw:
   the first opening takes the baseline, "accept" takes the current text,
   going back keeps the current one first. Thirty live hidden beside the

@@ -254,8 +254,8 @@ Postgres, one queue. Owned by the payments team; paged through infra.
 </body></html>`,
   "keys-screens": `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="hark-kind" content="design"><meta name="hark-canvas" content="1200x800"><title>Signing keys</title>
 <style>body{margin:0;font:15px/1.45 -apple-system,"Segoe UI",sans-serif;color:#1f2430;background:#fff}section{position:relative;width:1200px;height:800px;box-sizing:border-box;padding:56px 72px;background:#fff;overflow:hidden}section[data-size]{width:390px;height:844px;padding:44px 24px}h1{margin:0 0 6px;font-size:30px;letter-spacing:-.02em}p.lead{margin:0 0 28px;color:#5b6475}.row{display:flex;align-items:center;gap:16px;padding:16px 18px;border:1px solid #dfe3ea;border-radius:12px;margin-bottom:12px}.row b{flex:1}.tag{font-size:12px;padding:2px 9px;border-radius:999px;background:#e8f5ec;color:#1d7a3d}.tag.old{background:#fdf1dc;color:#9a6a12}.btn{display:inline-block;padding:10px 18px;border-radius:9px;background:#2f5fd1;color:#fff;font-weight:600}.btn.ghost{background:#eef1f6;color:#1f2430}.box{border:1px solid #dfe3ea;border-radius:14px;padding:26px;max-width:560px}.mono{font:13px ui-monospace,Menlo,monospace;background:#f3f5f9;padding:12px 14px;border-radius:9px;display:block;margin:14px 0 20px}</style></head>
-<body><section data-artboard="Keys"><h1>Signing keys</h1><p class="lead">Every delivery is signed with the newest key. The one before it still verifies for seven days.</p><div class="row"><b>whk_live_2026_11</b><span class="tag">signing</span><span>created 12 Nov</span></div><div class="row"><b>whk_live_2026_08</b><span class="tag old">verifies until 19 Nov</span><span>created 3 Aug</span></div><p><span class="btn">Rotate now</span></p></section>
-<section data-artboard="Rotate"><h1>Rotate the signing key</h1><p class="lead">Nothing breaks: receivers that check both keys keep working through the overlap.</p><div class="box"><b>New key</b><span class="mono">whk_live_2026_12 · shown once</span><b>Overlap</b><p>The current key keeps verifying for 7 days, then stops.</p><p><span class="btn">Rotate</span> <span class="btn ghost">Cancel</span></p></div></section>
+<body><section data-artboard="Keys"><h1 data-part="Title">Signing keys</h1><p class="lead">Every delivery is signed with the newest key. The one before it still verifies for seven days.</p><div class="row" data-part="Signing key"><b>whk_live_2026_11</b><span class="tag">signing</span><span>created 12 Nov</span></div><div class="row"><b>whk_live_2026_08</b><span class="tag old">verifies until 19 Nov</span><span>created 3 Aug</span></div><p><span class="btn" data-part="Rotate button">Rotate now</span></p></section>
+<section data-artboard="Rotate"><h1>Rotate the signing key</h1><p class="lead">Nothing breaks: receivers that check both keys keep working through the overlap.</p><div class="box" data-part="Rotate card"><b>New key</b><span class="mono">whk_live_2026_12 · shown once</span><b>Overlap</b><p>The current key keeps verifying for 7 days, then stops.</p><p><span class="btn">Rotate</span> <span class="btn ghost">Cancel</span></p></div></section>
 <section data-artboard="Phone" data-size="390x844"><h1>Signing keys</h1><p class="lead">Newest key signs. The one before verifies for seven days.</p><div class="row"><b>2026_11</b><span class="tag">signing</span></div><div class="row"><b>2026_08</b><span class="tag old">until 19 Nov</span></div><p><span class="btn">Rotate now</span></p></section>
 </body></html>`,
   "billing-v2-rollout": `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Billing v2 · rollout</title>
@@ -451,6 +451,15 @@ const never = <T,>() => new Promise<T>(() => {});
 // ---------- the commands ----------
 
 type Args = Record<string, unknown> | undefined;
+/** Comments by page: a design opens with two on its pieces, one of them
+ *  on a piece the page no longer has (drawn where it was). */
+const demoComments: Record<string, { id: string; at: string; text: string; anchor: unknown; resolved: boolean }[]> = {
+  "keys-screens": [
+    { id: "c1", at: "2026-11-12T16:20:00Z", text: "@hark call it \"Rotate key\", the same words as the next screen", anchor: { kind: "element", path: ["Keys", "Rotate button"], text: "Rotate now", html: '<span class="btn" data-part="Rotate button">', x: 72, y: 294, w: 117, h: 42, slide: 0, board: "Keys" }, resolved: false },
+    { id: "c2", at: "2026-11-12T16:31:00Z", text: "the legacy banner is gone for good, right?", anchor: { kind: "element", path: ["Keys", "Legacy banner"], text: "A legacy key is still in use", html: '<div class="banner" data-part="Legacy banner">', x: 72, y: 380, w: 420, h: 48, slide: 0, board: "Keys" }, resolved: false },
+  ],
+};
+
 const C: Record<string, (a: Args) => unknown> = {
   overview: () => OVERVIEW,
   config_read: () => CONFIG,
@@ -534,11 +543,16 @@ const C: Record<string, (a: Args) => unknown> = {
   artifact_cites: () => null,
   artifact_from_brief: () => TREES["webhook-api"].nodes[0],
   artifact_write: () => undefined,
-  artifact_comments: () => [
+  artifact_comments: (a) => demoComments[String(a?.id ?? "")] ?? [
     { id: "c1", at: "2026-11-10T18:40:00Z", text: "@hark the legacy row already migrated: drop it", anchor: { kind: "cell", tab: 0, row: 2, col: 0, tab_name: "Monthly" }, resolved: false, sent: { at: "2026-11-10T18:40:30Z", task: "Billing endpoint v2" }, answered_at: "2026-11-10T18:42:00Z" },
     { id: "c2", at: "2026-11-10T19:02:00Z", text: "check the october number against the invoice", anchor: { kind: "page" }, resolved: false },
   ],
-  artifact_comment_add: (a) => ({ id: "c3", at: new Date().toISOString(), text: String(a?.text ?? ""), anchor: a?.anchor ?? { kind: "page" }, resolved: false }),
+  artifact_comment_add: (a) => {
+    const list = (demoComments[String(a?.id ?? "")] ??= []);
+    const c = { id: `c${list.length + 1}`, at: new Date().toISOString(), text: String(a?.text ?? ""), anchor: a?.anchor ?? { kind: "page" }, resolved: false };
+    list.push(c);
+    return c;
+  },
   artifact_comment_resolve: () => undefined,
   artifact_comment_remove: () => undefined,
   artifact_comment_send: (a) => `Na página hark://artifacts/webhook-api/${String(a?.id ?? "")}: pedido de exemplo`,

@@ -182,7 +182,9 @@ export type CommentAnchor =
   | { kind: "slide"; n: number }
   | { kind: "quote"; text: string }
   /** A mark drawn over an html page: a rectangle, a stroke (points) or a point (w = h = 0), in page pixels. */
-  | { kind: "region"; x: number; y: number; w: number; h: number; slide?: number | null; board?: string | null; points?: [number, number][] | null; over?: string | null };
+  | { kind: "region"; x: number; y: number; w: number; h: number; slide?: number | null; board?: string | null; points?: [number, number][] | null; over?: string | null }
+  /** A piece of an html page, picked on the page: the labels on the way to it, its words, the start of its html, and where it was. */
+  | { kind: "element"; path: string[]; text?: string | null; html?: string | null; x: number; y: number; w: number; h: number; slide?: number | null; board?: string | null };
 export type PageComment = {
   id: string;
   at: string;

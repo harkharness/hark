@@ -3763,7 +3763,7 @@ html.demo .side-drag::before {
    its palette floats on top. */
 .palette {
   position: absolute; bottom: 14px; left: 50%; transform: translateX(-50%); z-index: 6;
-  display: inline-flex; align-items: center; gap: 2px; padding: 4px; max-width: calc(100% - 20px);
+  display: inline-flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 2px; padding: 4px; max-width: calc(100% - 20px); box-sizing: border-box;
   background: var(--panel); border: 1px solid var(--border-strong); border-radius: 12px; box-shadow: 0 8px 24px rgba(0,0,0,.4);
 }
 .art-body.kind-slides .palette { bottom: auto; top: 10px; }
@@ -3794,6 +3794,17 @@ html.demo .side-drag::before {
 .mark-layer .mark-badge text { fill: #fff; font-size: 11px; font-weight: 600; font-family: var(--font-ui, inherit); }
 .mark-layer .mark-draft { fill: color-mix(in srgb, var(--accent) 10%, transparent); stroke: var(--accent); stroke-width: 2; stroke-dasharray: 6 4; }
 .mark-layer polyline.mark-draft { fill: none; stroke-width: 3; stroke-dasharray: none; stroke-linecap: round; }
+/* The piece picker (PieceLayer): over the frame, in the page's pixels. */
+.piece-layer { position: absolute; inset: 0; z-index: 5; pointer-events: none; overflow: hidden; }
+.piece-layer.picking { pointer-events: all; cursor: crosshair; }
+.piece-hover, .piece-sel, .piece-mark { position: absolute; box-sizing: border-box; border-radius: 2px; }
+.piece-hover { border: 1.5px solid var(--accent); background: color-mix(in srgb, var(--accent) 8%, transparent); pointer-events: none; }
+.piece-crumb { position: absolute; left: -1.5px; bottom: 100%; margin-bottom: 2px; max-width: 340px; padding: 0 6px; border-radius: 3px; background: var(--accent); color: #fff; font: 600 11px/1.6 var(--font-ui, inherit); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; transform-origin: left bottom; }
+.piece-crumb.in { bottom: auto; top: 0; margin: 0; left: 0; transform-origin: left top; }
+.piece-sel { border: 2px solid var(--accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 25%, transparent); pointer-events: none; }
+.piece-mark { padding: 0; border: 2px solid var(--accent); background: color-mix(in srgb, var(--accent) 10%, transparent); pointer-events: all; cursor: pointer; }
+.piece-mark.orphan { border-style: dashed; background: transparent; opacity: .8; }
+.piece-badge { position: absolute; right: -9px; top: -9px; width: 18px; height: 18px; border-radius: 50%; background: var(--accent); color: #fff; font: 600 11px/18px var(--font-ui, inherit); text-align: center; }
 .art-frame-wrap { position: relative; flex: 1; min-height: 0; display: flex; }
 .art-frame-marks { position: absolute; left: 0; top: 0; right: 0; bottom: 0; overflow: hidden; pointer-events: none; }
 .art-frame-marks .mark-layer { pointer-events: inherit; }

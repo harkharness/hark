@@ -1,4 +1,5 @@
 import { t } from "./i18n";
+import { MAX_HTML_CHARS, MAX_STEP_CHARS, MAX_STEPS, piecePath, quotedLine } from "./piece";
 import type { CommentAnchor } from "../types";
 
 /** `@hark` as a word, any case: the comment is a request (mirror of domain::comments). */
@@ -46,7 +47,32 @@ export function anchorLabel(a: CommentAnchor): string {
       const over = a.over?.trim() ? t("cm_anchor_over", { q: a.over.trim().split(/\s+/).join(" ").slice(0, 80) }) : "";
       return `${shape}${slide}${over}`;
     }
+    case "element": {
+      // Everything here is the page's own text, and the file it is kept
+      // in is on disk: read as one quoted line each, whatever it says.
+      const steps = pieceSteps(a.path);
+      const r = (n: number) => String(Math.round(n));
+      const name = steps.length ? t("cm_anchor_piece", { p: piecePath(steps) }) : t("cm_anchor_piece_at", { x: r(a.x), y: r(a.y), w: r(a.w), h: r(a.h) });
+      const board = quotedLine(a.board, 80);
+      // The artboard is the first step of the path already.
+      const at = board ? (steps[0] === board ? "" : t("cm_anchor_region_board", { b: board })) : a.slide != null ? t("cm_anchor_region_slide", { n: a.slide + 1 }) : "";
+      const words = quotedLine(a.text, 100);
+      return `${name}${at}${words ? t("cm_anchor_piece_text", { q: words }) : ""}`;
+    }
   }
+}
+
+const pieceSteps = (path: unknown): string[] =>
+  (Array.isArray(path) ? path : [])
+    .map((step) => quotedLine(step, MAX_STEP_CHARS))
+    .filter(Boolean)
+    .slice(0, MAX_STEPS);
+
+/** The anchor as it is said to a chat: a piece goes with the start of
+ *  its html, quoted, so the agent finds it in the file. */
+export function anchorSaid(a: CommentAnchor): string {
+  const html = a.kind === "element" ? quotedLine(a.html, MAX_HTML_CHARS) : "";
+  return html ? `${anchorLabel(a)}\n> ${html}` : anchorLabel(a);
 }
 
 /** Two anchors name the same place. */
@@ -67,5 +93,12 @@ export function sameAnchor(a: CommentAnchor, b: CommentAnchor): boolean {
       return b.kind === "quote" && a.text === b.text;
     case "region":
       return b.kind === "region" && a.x === b.x && a.y === b.y && a.w === b.w && a.h === b.h && (a.slide ?? null) === (b.slide ?? null);
+    case "element": {
+      if (b.kind !== "element" || (a.slide ?? null) !== (b.slide ?? null) || (a.board ?? null) !== (b.board ?? null)) return false;
+      // A piece is the same piece wherever the page moved it; one that
+      // nothing names is only where it was.
+      if (a.path.length || b.path.length) return a.path.join("\n") === b.path.join("\n") && (a.text ?? null) === (b.text ?? null);
+      return a.x === b.x && a.y === b.y && a.w === b.w && a.h === b.h;
+    }
   }
 }

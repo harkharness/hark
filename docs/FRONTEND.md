@@ -83,6 +83,11 @@ src/
                       (lib/panelTabs.ts `landed` turns it into the page,
                       lib/presence.ts says what the agent is doing,
                       lib/options.ts reads a reply's options: a guard)
+    PieceLayer.tsx    picks an element of an html page: asks the page's
+                      frame what is under the pointer and where a
+                      comment's piece is now (lib/piece.ts reads the
+                      answers: a guard; the frame's side is PICK_RUNTIME
+                      in lib/artifactView.ts)
     SessionPanel.tsx  the rail's session panel: environment, context,
                       outputs, costs
     Reader.tsx        read-only session history
@@ -128,6 +133,13 @@ that made several of them look like design decisions when they were not.
    Tauri IPC and the Vite dev server only. Anything that needs more must
    earn its directive there, not relax the policy. Artifact HTML renders
    in an `<iframe sandbox>` that inherits this policy and adds no origin.
+   Inheriting it means no inline script runs in a page's frame, Hark's
+   included, so `script-src` names each of Hark's frame scripts (the
+   deck's pager, the in-place editor, the wheel, the piece picker) by
+   the hash of its text. `lib/frameCsp.test.ts` fails when one of them
+   changes and prints the list the policy needs. `tauri dev` loads the
+   window from Vite with no policy at all: a frame script that works
+   there proves nothing about a release, the test does.
 
 ## Demo mode: the real window, invented data
 

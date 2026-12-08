@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { applyTextEdit, canvasDocument, canvasSize, deckDocument, editableDocument, fitZoom, hasOwnScript, slideCount } from "./artifactView";
+import { applyTextEdit, canvasDocument, canvasSize, deckDocument, editableDocument, fitZoom, guardedDocument, hasOwnScript, slideCount } from "./artifactView";
 
 const plainDeck = `<!doctype html><html><head><meta name="hark-kind" content="slides"><style>section{min-height:100vh}</style></head>
 <body><section><h1>One</h1></section><section><h2>Two</h2></section><section><h2>Three</h2></section></body></html>`;
@@ -87,5 +87,47 @@ describe("canvasDocument", () => {
   it("a document that scrolls keeps its own wheel", () => {
     expect(editableDocument("<html><body><p>x</p></body></html>")).not.toContain("hark: 'wheel'");
     expect(deckDocument("<html><body><section>a</section></body></html>")).not.toContain("hark: 'wheel'");
+  });
+});
+
+describe("guardedDocument", () => {
+  const page = `<!doctype html><html><head><title>t</title><script>window.evil = 1</script></head><body onload="evil()"><button onclick="evil()">Pagar</button><script src="https://example.test/x.js"></script></body></html>`;
+  const RUN = `<script data-hark-x>ok()</script>`;
+
+  it("lets only Hark's script run: the page's are gone and its handlers are refused", () => {
+    const doc = guardedDocument(page, RUN, "n0nce");
+    expect(doc).toContain(`<meta http-equiv="Content-Security-Policy" content="script-src 'nonce-n0nce'; object-src 'none'">`);
+    expect(doc).not.toContain("window.evil = 1");
+    expect(doc).not.toContain("example.test/x.js");
+    expect(doc).toContain(`<script nonce="n0nce" data-hark-x>ok()</script>`);
+    // One script tag in the whole document, and it is Hark's.
+    expect(doc.match(/<script/g)).toHaveLength(1);
+  });
+
+  it("puts the rule before anything the page says, without unseating the doctype", () => {
+    const doc = guardedDocument(page, RUN, "n");
+    expect(doc.startsWith("<!doctype html><html><head><meta http-equiv")).toBe(true);
+    expect(guardedDocument("<h1>x</h1>", RUN, "n").startsWith("<meta http-equiv")).toBe(true);
+    expect(guardedDocument("<!DOCTYPE html>\n<h1>x</h1>", RUN, "n").startsWith("<!DOCTYPE html><meta http-equiv")).toBe(true);
+    expect(guardedDocument(`<html lang="pt"><body>x</body></html>`, RUN, "n").startsWith(`<html lang="pt"><meta http-equiv`)).toBe(true);
+  });
+
+  it("a script the page leaves open swallows Hark's too: nothing runs", () => {
+    const doc = guardedDocument(`<body><script>var open = 1;`, RUN, "n");
+    // Hark's script sits inside the page's open one, which has no nonce.
+    expect(doc.indexOf("<script>var open")).toBeLessThan(doc.indexOf(`<script nonce="n"`));
+    expect(doc).toContain("script-src 'nonce-n'");
+  });
+
+  it("a nonce that could break out of the rule is refused", () => {
+    expect(() => guardedDocument(page, RUN, `x'; script-src *`)).toThrow();
+  });
+});
+
+describe("the piece runtime", () => {
+  it("rides with every frame Hark's editor does", () => {
+    for (const doc of [editableDocument("<body><p>x</p></body>"), canvasDocument("<body><p>x</p></body>"), deckDocument("<body><section>x</section></body>")]) {
+      expect(doc).toContain("data-hark-pick");
+    }
   });
 });

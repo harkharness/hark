@@ -26,7 +26,7 @@
     "security": {
       "csp": {
         "default-src": "'self'",
-        "script-src": "'self'",
+        "script-src": "'self' 'sha256-sfE7Pi/fP4F6STZBqaHQ88qP0zPlbTl2QsDOU9kUZkE=' 'sha256-DRis+rcBM6QLE17OaUx6ytlC302CDFbHivGfx7E+/Sw=' 'sha256-QXrPSue1OCQeyDdnmivL5Spi/yxDdmcDhXuuAVt2eVc=' 'sha256-mQuFL2VGi6Dy6PwupZd00pYfI1wBXl5qX6IwmvmXMZQ='",
         "style-src": "'self' 'unsafe-inline'",
         "img-src": "'self' data: blob: https:",
         "font-src": "'self' data:",

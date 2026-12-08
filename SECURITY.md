@@ -62,6 +62,24 @@ Also by design:
   are removed, is not a button. The click goes to the chat as prose,
   past the grammar that reads typed commands and permission verdicts,
   and only when nothing is running and no permission is waiting.
+- A piece of a page (the element a comment points at) is described by
+  the page itself: its frame says the path, the words, the start of the
+  html and the box. All of it is page content. The window hears only
+  its own frame, checks every field for its shape, keeps one visible
+  line of each, cut short, and draws rectangles with it; a path too
+  long to keep whole is dropped rather than cut to another element. In
+  a request the path and the words sit inside quotes they cannot close
+  and the html is a quoted line said to be the page's, not an
+  instruction. With the page's scripts off, the frame still has to
+  answer: it loads a copy with the page's scripts taken out and a
+  policy, placed before anything the page says, that runs only the
+  script carrying a number of that view. Hark's picker carries it.
+- The window's policy lets no inline script run, and a page's frame
+  inherits it. Hark's own frame scripts are let in one by one, by the
+  hash of their text; a test keeps that list in step with the code.
+  Under the policy a page's inline scripts stay blocked even with
+  scripts turned on. What keeps a page from the app is the sandbox, and
+  that does not depend on the policy.
 - A recipe's script is a prompt, added to your message where it meets
   the agent. Hark's own are in the source; yours are the files you put
   in `~/.hark/recipes/`. Hark never writes that folder and never loads a

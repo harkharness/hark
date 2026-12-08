@@ -7,7 +7,7 @@ import { t } from "../lib/i18n";
 
 /** What the pointer does on a canvas: the page's own clicks, moving the
  *  canvas, or one of the marks drawn over it. */
-export type CanvasTool = "select" | "hand" | "pen" | "rect" | "text";
+export type CanvasTool = "select" | "hand" | "piece" | "pen" | "rect" | "text";
 
 /**
  * Hark's canvas for a design, walked like a map: a drag moves it, a
@@ -83,6 +83,11 @@ export default function CanvasView({
   viewRef.current = view;
   // Another board (one artboard, all of them) starts shown whole.
   useEffect(() => setOwn(null), [alone, boards.length]);
+  // A piece is picked on one sheet: with every artboard on screen, the
+  // tool opens the first.
+  useEffect(() => {
+    if (tool === "piece" && all) setAt(0);
+  }, [tool, all]);
   useEffect(() => {
     onBoard?.(alone, alone != null ? boards[alone].name : null);
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -143,7 +148,7 @@ export default function CanvasView({
   /** A drag that moves the canvas, followed on the window so it does not
    *  stop where the pointer leaves the board. */
   const startPan = (e: React.MouseEvent) => {
-    if (e.button !== 0 || (e.target as HTMLElement).closest?.(".mark-layer.drawing, .canvas-chrome")) return;
+    if (e.button !== 0 || (e.target as HTMLElement).closest?.(".mark-layer.drawing, .piece-layer.picking, .piece-mark, .canvas-chrome")) return;
     e.preventDefault();
     let last = { x: e.clientX, y: e.clientY };
     const move = (ev: MouseEvent) => {

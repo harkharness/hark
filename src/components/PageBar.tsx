@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { ChevronDown, Code2, FolderOpen, Hand, Link2, MessageSquare, MessageSquarePlus, MousePointer2, Pencil, Share2, ShieldCheck, ShieldOff, Square, Type } from "lucide-react";
+import { ChevronDown, Code2, FolderOpen, Hand, Link2, MessageSquare, MessageSquarePlus, MousePointer2, Pencil, Share2, SquareMousePointer, ShieldCheck, ShieldOff, Square, Type } from "lucide-react";
 import { KIND_ICON } from "./kindIcon";
 import { t } from "../lib/i18n";
 import type { ArtifactNode } from "../types";
@@ -8,6 +8,7 @@ import type { CanvasTool } from "./CanvasView";
 const TOOLS: Record<CanvasTool, { icon: typeof Hand; label: () => string; hint: () => string }> = {
   select: { icon: MousePointer2, label: () => t("tool_select"), hint: () => t("tool_select_hint") },
   hand: { icon: Hand, label: () => t("tool_hand"), hint: () => t("tool_hand_hint") },
+  piece: { icon: SquareMousePointer, label: () => t("tool_piece"), hint: () => t("tool_piece_hint") },
   pen: { icon: Pencil, label: () => t("mk_pen"), hint: () => t("mk_pen_hint") },
   rect: { icon: Square, label: () => t("mk_rect"), hint: () => t("mk_rect_hint") },
   text: { icon: Type, label: () => t("mk_text"), hint: () => t("mk_text_hint") },

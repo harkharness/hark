@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { BarChart3, ChevronDown, ChevronLeft, ChevronRight, Code2, Copy, Download, ExternalLink, FileText, FolderOpen, Link2, Maximize2, MessageSquare, Minimize2, MoreVertical, Palette, Plus, Presentation, Search, Share2, ShieldCheck, ShieldOff, Sparkles, StickyNote, Table2, User } from "lucide-react";
 import * as ipc from "../lib/ipc";
-import { STAGE_H, STAGE_W, applyTextEdit, canvasDocument, canvasSize, deckDocument, editableDocument, fitZoom, hasOwnScript, slideCount } from "../lib/artifactView";
+import { STAGE_H, STAGE_W, applyTextEdit, canvasDocument, canvasSize, deckDocument, editableDocument, fitZoom, hasOwnScript, pickCanvasDocument, pickDeckDocument, pickDocument, slideCount } from "../lib/artifactView";
 import { t } from "../lib/i18n";
 import { childrenOf, crumbOf, kindCounts, recents, rows } from "../lib/artifacts";
 import FileViewer from "./FileViewer";
@@ -19,7 +19,9 @@ import { destinations, type Destination, type RecentChat } from "../lib/takeTo";
 import Comments from "./Comments";
 import { ThumbBoard, ThumbDash, ThumbDoc, ThumbSheet } from "./Thumbs";
 import MarkLayer, { type Mark, type RegionAnchor } from "./MarkLayer";
-import { anchorLabel, sameAnchor } from "../lib/comments";
+import { anchorSaid, sameAnchor } from "../lib/comments";
+import PieceLayer, { type ElementAnchor, type PieceMark } from "./PieceLayer";
+import { pieceAnchor } from "../lib/piece";
 import CanvasView, { type CanvasTool } from "./CanvasView";
 import { withTodoStyle } from "../lib/artboards";
 import PageBar, { Palette as ToolPalette } from "./PageBar";
@@ -626,6 +628,7 @@ function DeckViewer({
   title,
   html,
   scripts,
+  guard = null,
   onStripPager,
   frameRef,
   overlay,
@@ -634,6 +637,9 @@ function DeckViewer({
   title: string;
   html: string;
   scripts: boolean;
+  /** Scripts are off and a piece is being picked: the deck loads guarded,
+   *  with Hark's scripts alone let in by this number. */
+  guard?: string | null;
   /** Take the page's own pager out of its file (Hark's does the job). */
   onStripPager: () => Promise<unknown>;
   /** The page's frame, for whoever needs to talk to it (marks probe it). */
@@ -644,7 +650,7 @@ function DeckViewer({
   onSlide?: (n: number) => void;
 }) {
   const own = hasOwnScript(html);
-  const doc = useMemo(() => (scripts ? deckDocument(html) : html), [html, scripts]);
+  const doc = useMemo(() => (scripts ? deckDocument(html) : guard ? pickDeckDocument(html, guard) : html), [html, scripts, guard]);
   const count = useMemo(() => slideCount(html), [html]);
   const [at, setAt] = useState(0);
   const [strip, setStrip] = useState(false);
@@ -677,10 +683,10 @@ function DeckViewer({
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [present, at]);
-  const navigable = scripts && count > 0;
+  const navigable = (scripts || !!guard) && count > 0;
   return (
     <div className={`art-deck ${present ? "present" : ""}`}>
-      <Stage title={title} html={doc} scripts={scripts} frameRef={frame} overlay={overlay} />
+      <Stage title={title} html={doc} scripts={scripts || !!guard} frameRef={frame} overlay={overlay} />
       <div className="art-deck-bar">
         {navigable ? (
           <>
@@ -891,14 +897,16 @@ function Page({
   const [board, setBoard] = useState<{ i: number; name: string } | null>(null);
   /** Pen, rectangle and text draw a mark; select and the hand do not. */
   const drawing = tool === "pen" || tool === "rect" || tool === "text";
+  /** The piece tool points at an element of the page (fase 4 da rodada artefatos-de-perto). */
+  const picking = tool === "piece";
   const marksOn = commenting || drawing;
   const pickTool = (k: CanvasTool) => {
     setTool(k);
     // A mark is the anchor of a comment: drawing one opens the column.
-    if (k === "pen" || k === "rect" || k === "text") setCommenting(true);
+    if (k === "pen" || k === "rect" || k === "text" || k === "piece") setCommenting(true);
   };
   const toggleComments = () => {
-    if (commenting && drawing) setTool("select");
+    if (commenting && (drawing || picking)) setTool("select");
     setCommenting((v) => !v);
   };
   const [focusNonce, setFocusNonce] = useState(0);
@@ -906,6 +914,35 @@ function Page({
   const regionMarks: Mark[] = comments
     .filter((c) => !c.resolved && c.anchor.kind === "region")
     .map((c) => ({ id: c.id, anchor: c.anchor as RegionAnchor, n: comments.indexOf(c) + 1 }));
+  // The open comments on pieces of what is on screen: this slide, this artboard.
+  const pieceMarks: PieceMark[] = comments
+    .filter((c) => !c.resolved && c.anchor.kind === "element")
+    .map((c) => ({ id: c.id, anchor: c.anchor as ElementAnchor, n: comments.indexOf(c) + 1 }))
+    .filter((m) => (node.kind === "slides" ? m.anchor.slide == null || m.anchor.slide === slide : node.kind === "design" ? (m.anchor.board ?? null) === (board?.name ?? null) : true));
+  /** The frame must answer for its pieces: one is being picked, or some are marked. */
+  const pieces = html && !source && (picking || anchor.kind === "element" || (commenting && pieceMarks.length > 0));
+  // With the page's scripts off the frame still has to answer. It loads
+  // a guarded document then: Hark's picker is the only script that runs
+  // (lib/artifactView, guardedDocument), let in by a number of this view.
+  const nonce = useMemo(() => Array.from(crypto.getRandomValues(new Uint8Array(12)), (b) => b.toString(16).padStart(2, "0")).join(""), []);
+  const guard = pieces && !scripts ? nonce : null;
+  const pieceLayer = pieces ? (
+    <PieceLayer
+      frame={frameRef}
+      picking={picking}
+      marks={pieceMarks}
+      pending={anchor.kind === "element" ? anchor : null}
+      tick={slide}
+      onPick={(p) => {
+        setAnchor(pieceAnchor(p, { slide: node.kind === "slides" ? slide : (board?.i ?? null), board: board?.name ?? null }));
+        setCommenting(true);
+      }}
+      onPickMark={(m) => {
+        setAnchor(m.anchor);
+        setCommenting(true);
+      }}
+    />
+  ) : null;
   const probe = (x: number, y: number) =>
     new Promise<string>((resolve) => {
       const win = frameRef.current?.contentWindow;
@@ -1099,14 +1136,15 @@ function Page({
           <ToolPalette
             tool={tool}
             // Only a canvas is moved by hand: a deck fills its stage, a document scrolls.
-            tools={node.kind === "design" ? ["select", "hand", "pen", "rect", "text"] : ["select", "pen", "rect", "text"]}
+            tools={node.kind === "design" ? ["select", "hand", "piece", "pen", "rect", "text"] : ["select", "piece", "pen", "rect", "text"]}
             onTool={pickTool}
             commenting={commenting}
             openComments={comments.filter((c) => !c.resolved).length}
             onComments={toggleComments}
             onTalk={() => {
               // What is marked rides before the link, in words.
-              const said = anchor.kind === "page" ? "" : `${anchorLabel(anchor)}\n`;
+              // A piece goes with the start of its html, quoted.
+              const said = anchor.kind === "page" ? "" : `${anchorSaid(anchor)}\n`;
               if (onTalk) onTalk(`${said}${link} `);
               else setTakeOpen(true, said.trim() || undefined);
             }}
@@ -1119,16 +1157,16 @@ function Page({
         ) : node.kind === "board" && !source ? (
           <BoardView space={space} id={node.id} onChanged={onSaved} onAsk={(text) => setTakeOpen(true, text)} onAnchor={onAnchor} marks={marks} />
         ) : html && !source && node.kind === "slides" ? (
-          <DeckViewer title={node.title} html={page.text} scripts={scripts} onStripPager={() => ipc.artifactStripPager(space, node.id).then(onSaved)} frameRef={frameRef} overlay={markLayer(STAGE_W, STAGE_H)} onSlide={setSlide} />
+          <DeckViewer title={node.title} html={page.text} scripts={scripts} guard={guard} onStripPager={() => ipc.artifactStripPager(space, node.id).then(onSaved)} frameRef={frameRef} overlay={<>{markLayer(STAGE_W, STAGE_H)}{pieceLayer}</>} onSlide={setSlide} />
         ) : html && !source && node.kind === "design" ? (
           <CanvasView
             title={node.title}
             html={page.text}
-            scripts={scripts}
+            scripts={scripts || !!guard}
             tool={tool}
             frameRef={frameRef}
-            prepare={(doc) => (scripts ? canvasDocument(withBaseStyle(doc)) : withBaseStyle(doc))}
-            overlay={(size) => markLayer(size.w, size.h)}
+            prepare={(doc) => (scripts ? canvasDocument(withBaseStyle(doc)) : guard ? pickCanvasDocument(withBaseStyle(doc), guard) : withBaseStyle(doc))}
+            overlay={(size) => <>{markLayer(size.w, size.h)}{pieceLayer}</>}
             onBoard={(i, name) => setBoard(i == null || name == null ? null : { i, name })}
           />
         ) : html && !source ? (
@@ -1137,10 +1175,10 @@ function Page({
               ref={frameRef}
               className="art-frame"
               title={node.title}
-              sandbox={scripts ? "allow-scripts" : ""}
-              srcDoc={scripts ? editableDocument(withBaseStyle(page.text)) : withBaseStyle(page.text)}
+              sandbox={scripts || guard ? "allow-scripts" : ""}
+              srcDoc={scripts ? editableDocument(withBaseStyle(page.text)) : guard ? pickDocument(withBaseStyle(page.text), guard) : withBaseStyle(page.text)}
             />
-            {marksOn && <div className="art-frame-marks">{markLayer(1200, 1600)}</div>}
+            {(marksOn || pieces) && <div className="art-frame-marks">{markLayer(1200, 1600)}{pieceLayer}</div>}
           </div>
         ) : (
           <FileViewer file={{ abs: page.abs, rel: node.path, project: { name: space, path: "" } }} io={io} />
