@@ -19,10 +19,10 @@ Hark is a desktop app for the coding-agent CLIs you already pay for — Claude
 Code natively; Gemini CLI, Codex and any Agent Client Protocol agent through
 one plugin. One window holds every project. Each chat keeps a side panel in
 tabs: a terminal, the project's files, a browser and the pages the agents
-write. Those pages are documents, decks, designs, spreadsheets, whiteboards
-and dashboards you edit, comment on and send back; a board tracks every task,
-each card a session; the cost of every chat stays in view. Ask out loud and
-hear the answer when you want to, type when you don't.
+write. Those pages are documents, decks, designs, motions, spreadsheets,
+whiteboards and dashboards you edit, comment on and send back; a board tracks
+every task, each card a session; the cost of every chat stays in view. Ask
+out loud and hear the answer when you want to, type when you don't.
 
 Hark never calls a model API behind your back. It drives the agent CLIs you
 already have installed and authenticated — Claude Code natively, and Gemini CLI,
@@ -133,43 +133,45 @@ with a tab per kind, answered from the local index.
 <img src="docs/img/artifacts.png" width="820" alt="The artifacts view: one tree per space on the left, the gallery of a space with a thumbnail per page drawn from the file itself">
 
 **Artifacts: the documentation of this machine.** Pages you and the agents
-write, kept as a tree the way a wiki keeps them: one space per project plus
-a personal one. Six kinds: a document (markdown), a deck and a design (one
-HTML file, rendered in an isolated frame with Hark's own pager or canvas),
-and three the agent writes as JSON and Hark computes — a **spreadsheet**
-with formulas, a **whiteboard** of notes, groups, arrows and a timeline,
-and a **dashboard** over data that lives on this machine. A design is
-walked like a map, and one file can hold several screens: its artboards sit
-side by side on the canvas, each under its name. The gallery
-shows each page as a thumbnail drawn from its file. The agent writes a page
-through a skill Hark installs, the tree adopts it and remembers which chat
-it was born in, and "take to…" on a page carries it into any chat — Hark,
-the one it was born in, a recent one or a new one. Plain files under
-`~/.hark/artifacts`; nothing costs tokens to browse.
+write, kept as a tree the way a wiki keeps them: one space per project plus a
+personal one. Seven kinds: a document (markdown), a deck, a design and a
+motion (one HTML file, rendered in an isolated frame with Hark's own pager,
+canvas or player), and three the agent writes as JSON and Hark computes — a
+**spreadsheet** with formulas, a **whiteboard** of notes, groups, arrows and
+a timeline, and a **dashboard** over data that lives on this machine. A
+design is walked like a map, and one file can hold several screens: its
+artboards sit side by side on the canvas, each under its name. A motion is
+scenes on a stage, played like a video by Hark's own player (play, a bar to
+drag, a strip of scenes); it moves with css only and downloads as one html
+file that plays by itself. The gallery shows each page as a thumbnail drawn
+from its file. The agent writes a page through a skill Hark installs, the
+tree adopts it and remembers which chat it was born in, and "take to…" on a
+page carries it into any chat — Hark, the one it was born in, a recent one or
+a new one. Plain files under `~/.hark/artifacts`; nothing costs tokens to
+browse.
 
 **Recipes: a page made in view.** A recipe is a command that carries its
-own script. `/design`, `/slides`, `/doc` and `/sheet` come with Hark, at the
-top of the `/` palette in any chat. What the request leaves open is asked as
-a small form, a tab opens beside the chat, and the agent writes the plan
-first and then one part per write, so the page grows in front of you. The
-reply ends with its next steps as buttons. Your own recipes are markdown
-files in `~/.hark/recipes/`, one per command.
+own script. `/design`, `/slides`, `/doc`, `/sheet` and `/motion` come with
+Hark, at the top of the `/` palette in any chat. What the request leaves
+open is asked as a small form, a tab opens beside the chat, and the agent
+writes the plan first and then one part per write, so the page grows in
+front of you. The reply ends with its next steps as buttons. Your own
+recipes are markdown files in `~/.hark/recipes/`, one per command.
 
 <img src="docs/img/sheet.png" width="820" alt="A spreadsheet page: a block of cells selected with its range and its sum in the bar, the cells the agent changed since the last accepted version marked in green, undo and accept, and the comments column beside it with one comment answered by hark">
 
 **Edited by hand, reviewed by comment.** Every page is yours to edit in
-place. A sheet is edited the way a sheet is: blocks of cells, the arrows,
-Tab and Enter, copy and paste that trade with any other sheet, a corner
-that fills, undo and redo. Notes, arrows and milestones of a board; the
-queries of a dashboard; the words of a deck or a design, double-clicked in
-the frame; a deck's slides added, duplicated, moved and removed from its
-thumbnails. What the agent changed since you last accepted is marked, with
-undo and accept; every edit of yours is a version the page keeps. A comment
-sits beside the page, anchored to a cell or a block of them, a note, a
-slide, a piece of the page (the button, the card, the heading) or a mark
-you drew over it; write `@hark` in it and the comment becomes a request to
-the chat the page was born in, answered when that chat writes the page
-again.
+place. A sheet is edited the way a sheet is: blocks of cells, the arrows, Tab
+and Enter, copy and paste that trade with any other sheet, a corner that
+fills, undo and redo. Notes, arrows and milestones of a board; the queries of
+a dashboard; the words of a deck or a design, double-clicked in the frame; a
+deck's slides added, duplicated, moved and removed from its thumbnails. What
+the agent changed since you last accepted is marked, with undo and accept;
+every edit of yours is a version the page keeps. A comment sits beside the
+page, anchored to a cell or a block of them, a note, a slide, a scene, a
+piece of the page (the button, the card, the heading) or a mark you drew over
+it; write `@hark` in it and the comment becomes a request to the chat the
+page was born in, answered when that chat writes the page again.
 
 <img src="docs/img/board.png" width="820" alt="A kanban board where every card is a live agent session">
 
