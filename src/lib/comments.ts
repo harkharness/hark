@@ -37,6 +37,11 @@ export function anchorLabel(a: CommentAnchor): string {
       return t("cm_anchor_panel", { t: a.title ?? String(a.index + 1) });
     case "slide":
       return t("cm_anchor_slide", { n: a.n + 1 });
+    case "scene": {
+      // The name is the page's own text: one quoted line.
+      const name = quotedLine(a.name, 80);
+      return name ? t("cm_anchor_scene_named", { n: a.n + 1, s: name }) : t("cm_anchor_scene", { n: a.n + 1 });
+    }
     case "quote":
       return t("cm_anchor_quote", { q: a.text.split(/\s+/).join(" ").slice(0, 80) });
     case "region": {
@@ -94,6 +99,9 @@ export function sameAnchor(a: CommentAnchor, b: CommentAnchor): boolean {
       return b.kind === "panel" && a.index === b.index;
     case "slide":
       return b.kind === "slide" && a.n === b.n;
+    case "scene":
+      // The place in the order is the scene; its name may be rewritten.
+      return b.kind === "scene" && a.n === b.n;
     case "quote":
       return b.kind === "quote" && a.text === b.text;
     case "region":

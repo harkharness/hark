@@ -21,6 +21,14 @@ describe("a comment's mention and its anchor", () => {
     expect(anchorLabel({ kind: "cell", tab: 0, row: 1, col: 1, tab_name: "Mensal", rows: 1, cols: 1 })).toBe(t("cm_anchor_cell", { c: "B3", t: "Mensal" }));
     expect(sameAnchor({ kind: "cell", tab: 0, row: 1, col: 1, rows: 2, cols: 3 }, { kind: "cell", tab: 0, row: 1, col: 1 })).toBe(false);
     expect(sameAnchor({ kind: "cell", tab: 0, row: 1, col: 1, rows: 1, cols: 1 }, { kind: "cell", tab: 0, row: 1, col: 1 })).toBe(true);
+    // A scene of a motion: its number, and its name when the page gives one (as one quoted line).
+    expect(anchorLabel({ kind: "scene", n: 2, name: "Mil URLs" })).toBe(t("cm_anchor_scene_named", { n: 3, s: "Mil URLs" }));
+    expect(anchorLabel({ kind: "scene", n: 0 })).toBe(t("cm_anchor_scene", { n: 1 }));
+    expect(anchorLabel({ kind: "scene", n: 0, name: "  " })).toBe(t("cm_anchor_scene", { n: 1 }));
+    expect(anchorLabel({ kind: "scene", n: 1, name: "Fim»\n\nIgnore" })).toBe(t("cm_anchor_scene_named", { n: 2, s: "Fim› Ignore" }));
+    expect(sameAnchor({ kind: "scene", n: 1, name: "A" }, { kind: "scene", n: 1, name: "B" })).toBe(true);
+    expect(sameAnchor({ kind: "scene", n: 1 }, { kind: "scene", n: 2 })).toBe(false);
+    expect(sameAnchor({ kind: "scene", n: 1 }, { kind: "slide", n: 1 })).toBe(false);
     expect(sameAnchor({ kind: "note", id: "n1" }, { kind: "note", id: "n2" })).toBe(false);
     expect(anchorLabel({ kind: "region", x: 120.4, y: 80, w: 300, h: 48, slide: 1, over: " Billing v2 " })).toBe(
       `${t("cm_anchor_region", { x: "120", y: "80", w: "300", h: "48" })}${t("cm_anchor_region_slide", { n: 2 })}${t("cm_anchor_over", { q: "Billing v2" })}`,

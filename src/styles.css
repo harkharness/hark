@@ -3146,6 +3146,7 @@ button.scope-chip.pick > svg:last-child { color: var(--dim); }
 .art-kind { flex: 0 0 auto; color: var(--accent); }
 .art-kind.slides { color: var(--warn); }
 .art-kind.design { color: var(--purple, #bb9af7); }
+.art-kind.motion { color: var(--orange, #ff9e64); }
 .art-kind.sheet { color: var(--ok); }
 .art-kind.board { color: var(--warn); }
 .art-kind.data { color: var(--accent); }
@@ -3187,6 +3188,7 @@ button.scope-chip.pick > svg:last-child { color: var(--dim); }
 .art-thumb { height: 150px; display: flex; align-items: center; justify-content: center; background: linear-gradient(135deg, #1a2234, #0f131b); }
 .art-thumb.slides { background: linear-gradient(135deg, #1e3a8a, #0f131b); }
 .art-thumb.design { background: linear-gradient(135deg, #3b2a6b, #0f131b); }
+.art-thumb.motion { background: linear-gradient(135deg, #5a3320, #0f131b); }
 .art-thumb-frame { position: absolute; left: 0; top: 0; width: 400%; height: 400%; transform: scale(.25); transform-origin: 0 0; border: 0; pointer-events: none; background: var(--bg); }
 .art-thumb { overflow: hidden; position: relative; }
 .art-card-foot { display: flex; align-items: center; gap: 8px; padding: 8px 12px; min-width: 0; }
@@ -3268,6 +3270,22 @@ button.scope-chip.pick > svg:last-child { color: var(--dim); }
 .deck-menu .panel-launch-row:disabled { opacity: .4; cursor: default; background: none; }
 .art-deck-refused { color: var(--err); font-size: var(--fs-meta); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 /* A deck's stage: fixed size, scaled to fit, centred. */
+/* ---- a motion page: Hark's player under the stage, and the strip of scenes ---- */
+.art-deck-bar .frame-ctl.on { color: var(--accent); background: color-mix(in srgb, var(--accent) 14%, transparent); }
+.motion-bar { flex-wrap: wrap; }
+.motion-time { color: var(--text); font-size: 11.5px; white-space: nowrap; }
+.motion-where { font-size: 11.5px; white-space: nowrap; }
+.motion-seek { flex: 1; min-width: 80px; height: 14px; accent-color: var(--accent); cursor: pointer; }
+.motion-strip { display: flex; gap: 6px; padding: 8px 10px; overflow-x: auto; border-top: 1px solid var(--border); }
+.motion-scene { position: relative; flex: 0 0 auto; display: inline-flex; align-items: baseline; gap: 8px; max-width: 240px; padding: 7px 10px 9px; border: 1px solid var(--border); border-radius: 8px; background: var(--panel); color: var(--text); font-size: 12px; cursor: pointer; overflow: hidden; }
+.motion-scene:hover { border-color: var(--border-strong); color: var(--text-strong); }
+.motion-scene.on { border-color: var(--accent); color: var(--text-strong); }
+.motion-scene.todo { border-style: dashed; }
+.motion-scene-n { color: var(--dim); font-size: 10.5px; }
+.motion-scene-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.motion-scene-s, .motion-scene-todo { font-size: 10.5px; white-space: nowrap; }
+.motion-scene-cm { width: 6px; height: 6px; border-radius: 50%; background: var(--accent); align-self: center; flex: 0 0 auto; }
+.motion-scene-fill { position: absolute; left: 0; bottom: 0; height: 2px; background: var(--accent); pointer-events: none; }
 .art-stage { flex: 1; min-height: 0; position: relative; overflow: hidden; background: var(--bg-deep); }
 /* A design: a dotted board walked like a map. The sheets are the page's;
    the names, the pager and the zoom over them are Hark's. */
@@ -3787,6 +3805,7 @@ html.demo .side-drag::before {
 .art-tile-pic { height: 72px; border-radius: 10px; border: 1px solid var(--border); display: flex; align-items: center; justify-content: center; background: linear-gradient(135deg, #1a2234, #0f131b); }
 .art-tile-pic.slides { background: linear-gradient(135deg, #1e3a8a, #0f131b); }
 .art-tile-pic.design { background: linear-gradient(135deg, #3b2a6b, #0f131b); }
+.art-tile-pic.motion { background: linear-gradient(135deg, #5a3320, #0f131b); }
 .art-tile-pic.sheet { background: linear-gradient(135deg, #16231a, #0f131b); }
 .art-tile-pic.board { background: linear-gradient(135deg, #2a2416, #0f131b); }
 .art-tile-pic.data { background: linear-gradient(135deg, #16213a, #0f131b); }
@@ -3835,7 +3854,7 @@ html.demo .side-drag::before {
   display: inline-flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 2px; padding: 4px; max-width: calc(100% - 20px); box-sizing: border-box;
   background: var(--panel); border: 1px solid var(--border-strong); border-radius: 12px; box-shadow: 0 8px 24px rgba(0,0,0,.4);
 }
-.art-body.kind-slides .palette { bottom: auto; top: 10px; }
+.art-body.kind-slides .palette, .art-body.kind-motion .palette { bottom: auto; top: 10px; }
 .palette-btn {
   position: relative; width: 30px; height: 28px; flex: 0 0 auto; display: inline-flex; align-items: center; justify-content: center;
   background: none; border: 0; border-radius: 8px; color: var(--text); cursor: pointer;

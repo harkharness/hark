@@ -1,7 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { BarChart3, ChevronDown, ChevronLeft, ChevronRight, Code2, Copy, Download, ExternalLink, FileText, FolderOpen, Link2, Maximize2, MessageSquare, Minimize2, MoreVertical, Palette, Plus, Presentation, Search, Share2, ShieldCheck, ShieldOff, Sparkles, StickyNote, Table2, User } from "lucide-react";
 import * as ipc from "../lib/ipc";
-import { STAGE_H, STAGE_W, applyTextEdit, canvasDocument, canvasSize, deckDocument, editableDocument, fitZoom, hasOwnScript, pickCanvasDocument, pickDeckDocument, pickDocument, slideCount } from "../lib/artifactView";
+import { STAGE_H, STAGE_W, applyTextEdit, canvasDocument, canvasSize, deckDocument, editableDocument, fitZoom, hasOwnScript, motionDocument, pickCanvasDocument, pickDeckDocument, pickDocument, slideCount } from "../lib/artifactView";
+import { playableDocument, scenes as motionScenes } from "../lib/motion";
+import MotionView from "./MotionView";
 import { t } from "../lib/i18n";
 import { childrenOf, crumbOf, kindCounts, recents, rows } from "../lib/artifacts";
 import FileViewer from "./FileViewer";
@@ -50,10 +52,12 @@ function withBaseStyle(html: string): string {
 export type ArtSel = { space: string; id: string | null };
 
 const OPEN_KEY = "hark.artifacts.open";
-const KIND_LABEL = { doc: "art_kind_doc", slides: "art_kind_slides", design: "art_kind_design", sheet: "art_kind_sheet", board: "art_kind_board", data: "art_kind_data" } as const;
+const KIND_LABEL = { doc: "art_kind_doc", slides: "art_kind_slides", design: "art_kind_design", motion: "art_kind_motion", sheet: "art_kind_sheet", board: "art_kind_board", data: "art_kind_data" } as const;
 const kindLabel = (k: ArtifactKind) => t(KIND_LABEL[k]);
 /** The html kinds a person may re-label by hand; a json kind is its file's. */
-const RELABEL_KINDS: ArtifactKind[] = ["doc", "slides", "design"];
+const RELABEL_KINDS: ArtifactKind[] = ["doc", "slides", "design", "motion"];
+/** Lets Hark's player run in a card's picture of a motion (lib/artifactView, guardedDocument). */
+const THUMB_NONCE = Array.from(crypto.getRandomValues(new Uint8Array(12)), (b) => b.toString(16).padStart(2, "0")).join("");
 
 /** "há 5 min", "ontem": the touch as the home card prints it. */
 export function ago(iso: string, now = Date.now()): string {
@@ -834,6 +838,16 @@ function Thumb({ space, node }: { space: string; node: ArtifactNode }) {
           tabIndex={-1}
           onLoad={(e) => e.currentTarget.contentWindow?.postMessage({ hark: "slide", n: 0 }, "*")}
         />
+      ) : html && node.kind === "motion" ? (
+        // The first scene, held at its end: what it looks like once everything came in.
+        <iframe
+          className="art-thumb-frame"
+          title={node.title}
+          sandbox="allow-scripts"
+          srcDoc={motionDocument(withTodoStyle(text), THUMB_NONCE)}
+          tabIndex={-1}
+          onLoad={(e) => e.currentTarget.contentWindow?.postMessage({ hark: "motion", do: "seek", t: Math.max(0, (motionScenes(text)[0]?.seconds ?? 0) - 0.05) }, "*")}
+        />
       ) : html ? (
         <iframe className="art-thumb-frame" title={node.title} sandbox="allow-scripts" srcDoc={withBaseStyle(text)} tabIndex={-1} />
       ) : node.kind === "sheet" ? (
@@ -922,6 +936,12 @@ function Page({
   const [slide, setSlide] = useState(0);
   /** The artboard of a design open alone: where a mark is drawn. */
   const [board, setBoard] = useState<{ i: number; name: string } | null>(null);
+  /** The scene a motion is showing: what a comment made now is about. */
+  const [scene, setScene] = useState<{ i: number; name: string } | null>(null);
+  const motion = html && node.kind === "motion";
+  const sceneMarks = comments.flatMap((c) => (!c.resolved && c.anchor.kind === "scene" ? [c.anchor.n] : []));
+  /** On a motion a comment with nothing else picked is on the scene showing. */
+  const said: CommentAnchor = motion && scene && anchor.kind === "page" ? { kind: "scene", n: scene.i, name: scene.name || null } : anchor;
   /** Pen, rectangle and text draw a mark; select and the hand do not. */
   const drawing = tool === "pen" || tool === "rect" || tool === "text";
   /** The piece tool points at an element of the page (fase 4 da rodada artefatos-de-perto). */
@@ -1006,6 +1026,7 @@ function Page({
   useEffect(() => {
     setTool("select");
     setBoard(null);
+    setScene(null);
   }, [space, node.id]);
   // A passage selected in a rendered document (or quoted by a frame).
   useEffect(() => {
@@ -1087,6 +1108,13 @@ function Page({
         return row(<Plus size={13} />, t("art_take_new", { name: dest.project }), t("art_take_new_hint"));
     }
   });
+  // A motion leaves with its small player: the file plays by itself.
+  const exportHtml = async () => {
+    const body = motion ? playableDocument(page.text) : html ? page.text : pageHtml(node.title, renderToStaticMarkup(<div className="md"><Markdown>{page.text}</Markdown></div>));
+    const abs = await ipc.exportFile(`${node.title}.html`, body);
+    await ipc.revealPath(abs).catch(() => {});
+    return t("share_exported");
+  };
   const shareRows: ShareRow[] = [
     {
       icon: <Copy size={13} />,
@@ -1104,12 +1132,7 @@ function Page({
       icon: <Download size={13} />,
       label: t("share_export_html"),
       hint: t("share_export_html_hint"),
-      run: async () => {
-        const body = html ? page.text : pageHtml(node.title, renderToStaticMarkup(<div className="md"><Markdown>{page.text}</Markdown></div>));
-        const abs = await ipc.exportFile(`${node.title}.html`, body);
-        await ipc.revealPath(abs).catch(() => {});
-        return t("share_exported");
-      },
+      run: exportHtml,
     },
     {
       icon: <FolderOpen size={13} />,
@@ -1136,7 +1159,8 @@ function Page({
         colour={colour}
         abs={page.abs}
         compact={compact}
-        html={html}
+        // A motion has no scripts switch: its frame runs Hark's player and never the page's.
+        html={html && !motion}
         source={source}
         scripts={scripts}
         commenting={commenting}
@@ -1144,7 +1168,7 @@ function Page({
         linksOn={linksOn}
         status={inPlace}
         about={`${kindLabel(node.kind)} · ${t("art_edited", { when: ago(node.updated_at) })}`}
-        hint={html && !source ? (scripts ? t("art_inplace_hint") : t("art_inplace_needs_scripts")) : undefined}
+        hint={motion && !source ? t("motion_hint") : html && !source ? (scripts ? t("art_inplace_hint") : t("art_inplace_needs_scripts")) : undefined}
         canSource={html || node.kind === "sheet" || node.kind === "data" || node.kind === "board"}
         onSource={onSource}
         onScripts={onScripts}
@@ -1163,7 +1187,8 @@ function Page({
           <ToolPalette
             tool={tool}
             // Only a canvas is moved by hand: a deck fills its stage, a document scrolls.
-            tools={node.kind === "design" ? ["select", "hand", "piece", "pen", "rect", "text"] : ["select", "piece", "pen", "rect", "text"]}
+            // A motion is watched, not drawn on: a comment there is on the scene showing.
+            tools={motion ? ["select"] : node.kind === "design" ? ["select", "hand", "piece", "pen", "rect", "text"] : ["select", "piece", "pen", "rect", "text"]}
             onTool={pickTool}
             commenting={commenting}
             openComments={comments.filter((c) => !c.resolved).length}
@@ -1171,9 +1196,9 @@ function Page({
             onTalk={() => {
               // What is marked rides before the link, in words.
               // A piece goes with the start of its html, quoted.
-              const said = anchor.kind === "page" ? "" : `${anchorSaid(anchor)}\n`;
-              if (onTalk) onTalk(`${said}${link} `);
-              else setTakeOpen(true, said.trim() || undefined);
+              const words = said.kind === "page" ? "" : `${anchorSaid(said)}\n`;
+              if (onTalk) onTalk(`${words}${link} `);
+              else setTakeOpen(true, words.trim() || undefined);
             }}
           />
         )}
@@ -1185,6 +1210,8 @@ function Page({
           <BoardView space={space} id={node.id} onChanged={onSaved} onAsk={(text) => setTakeOpen(true, text)} onAnchor={onAnchor} marks={marks} />
         ) : html && !source && node.kind === "slides" ? (
           <DeckViewer title={node.title} html={page.text} scripts={scripts} guard={guard} onStripPager={() => ipc.artifactStripPager(space, node.id).then(onSaved)} onEdit={(text) => ipc.artifactWrite(space, node.id, text).then(onSaved)} frameRef={frameRef} overlay={<>{markLayer(STAGE_W, STAGE_H)}{pieceLayer}</>} onSlide={setSlide} />
+        ) : motion && !source ? (
+          <MotionView key={node.id} title={node.title} html={withTodoStyle(page.text)} nonce={nonce} marked={sceneMarks} onScene={(i, name) => setScene({ i, name })} onExport={exportHtml} />
         ) : html && !source && node.kind === "design" ? (
           <CanvasView
             title={node.title}
@@ -1216,7 +1243,7 @@ function Page({
           space={space}
           id={node.id}
           comments={comments}
-          anchor={anchor}
+          anchor={said}
           destinations={destinations(node.origin?.task ?? undefined, recentChats, space)}
           onChanged={() => void loadComments()}
           onSend={onSendTo}

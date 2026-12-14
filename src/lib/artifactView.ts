@@ -5,9 +5,10 @@
  * pans; a document is a reading column. The agent writes none of that.
  */
 
-/** The stage every deck is written for. */
-export const STAGE_W = 1280;
-export const STAGE_H = 720;
+import { DEFAULT_SCENE_SECONDS, MAX_SCENES, MAX_SCENE_SECONDS, MIN_SCENE_SECONDS, STAGE_H, STAGE_W, withoutPlayer } from "./motion";
+
+/** The stage every deck (and every motion) is written for. */
+export { STAGE_H, STAGE_W };
 
 /** The deck brought its own script (a pager, say): Hark leaves it alone
  *  and only gives it the stage. */
@@ -216,6 +217,86 @@ const PICK_RUNTIME = `<script data-hark-pick>
 })();
 </script>`;
 
+/** Hark's motion player. A motion page is scenes (`section[data-scene]`,
+ *  each with its seconds) and css animation; it brings no player. This
+ *  shows one scene at a time and keeps the time: putting a scene on
+ *  screen starts its css animations over, and they are then held and
+ *  placed where the time is (`currentTime`), or let run while playing.
+ *  The window says what to do (`play`, `pause`, `seek`, `scene`) and
+ *  hears where the video is. The page's own scripts never run here. */
+const MOTION_RUNTIME = `<style data-hark-motion>
+  html, body { margin: 0 !important; padding: 0 !important; width: ${STAGE_W}px; max-width: none !important; height: ${STAGE_H}px; overflow: hidden !important; }
+  [data-hark-scene] { position: absolute !important; inset: 0 !important; width: ${STAGE_W}px !important; height: ${STAGE_H}px !important; min-height: 0 !important; margin: 0 !important; box-sizing: border-box; overflow: hidden; }
+  [data-hark-scene]:not([data-hark-active]), [data-hark-hidden] { display: none !important; }
+</style>
+<script data-hark-motion>
+(function () {
+  var all = Array.prototype.slice.call(document.querySelectorAll('section[data-scene]')).slice(0, ${MAX_SCENES});
+  function secs(el) { var n = parseFloat(String(el.getAttribute('data-duration') || '').replace(',', '.')); if (!isFinite(n) || n <= 0) n = ${DEFAULT_SCENE_SECONDS}; return Math.min(${MAX_SCENE_SECONDS}, Math.max(${MIN_SCENE_SECONDS}, n)); }
+  var dur = all.map(secs), start = [], total = 0;
+  dur.forEach(function (d) { start.push(total); total += d; });
+  all.forEach(function (s) { s.setAttribute('data-hark-scene', ''); });
+  // Whatever is not a scene (a pager the page brought, a caption bar) is out of the way.
+  Array.prototype.forEach.call(document.body.children, function (el) {
+    if (el.tagName === 'SCRIPT' || el.tagName === 'STYLE') return;
+    if (!el.hasAttribute('data-hark-scene') && !el.querySelector('[data-hark-scene]')) el.setAttribute('data-hark-hidden', '');
+  });
+  var t = 0, at = 0, playing = false, loop = false, last = 0, told = 0, live = [];
+  function sceneOf(time) { for (var i = all.length - 1; i > 0; i--) if (time >= start[i]) return i; return 0; }
+  function tell() { told = Date.now(); parent.postMessage({ hark: 'motion', t: t, total: total, scene: at, count: all.length, playing: playing }, '*'); }
+  function place() {
+    if (!all.length) return;
+    var i = sceneOf(t), el = all[i];
+    all.forEach(function (s) { s.removeAttribute('data-hark-active'); });
+    void document.body.offsetWidth;
+    el.setAttribute('data-hark-active', '');
+    void el.offsetWidth;
+    at = i;
+    var ms = Math.max(0, (t - start[i]) * 1000);
+    live = document.getAnimations ? document.getAnimations().filter(function (a) { var on = a.effect && a.effect.target; return !!on && el.contains(on); }) : [];
+    live.forEach(function (a) {
+      try {
+        a.pause(); a.currentTime = ms;
+        // One that has already ended is left at its end: played, it would start over.
+        if (playing && ms < a.effect.getComputedTiming().endTime) a.play();
+      } catch (e) {}
+    });
+  }
+  function stop() { playing = false; live.forEach(function (a) { try { if (a.playState === 'running') a.pause(); } catch (e) {} }); }
+  function frame(now) {
+    if (!playing) return;
+    t += Math.max(0, now - last) / 1000; last = now;
+    if (t >= total) {
+      if (loop && total > 0) { t = 0; place(); }
+      else { t = total; stop(); tell(); return; }
+    } else if (sceneOf(t) !== at) place();
+    if (Date.now() - told > 120) tell();
+    requestAnimationFrame(frame);
+  }
+  function play() {
+    if (playing || !all.length) return;
+    if (t >= total) t = 0;
+    playing = true; place(); last = performance.now(); requestAnimationFrame(frame);
+  }
+  function seek(time) { t = Math.max(0, Math.min(total, Number(time) || 0)); place(); last = performance.now(); }
+  window.addEventListener('message', function (e) {
+    var m = e.data || {};
+    if (m.hark !== 'motion' || typeof m.do !== 'string') return;
+    if (typeof m.loop === 'boolean') loop = m.loop;
+    if (m.do === 'play') play();
+    if (m.do === 'pause') stop();
+    if (m.do === 'seek') seek(m.t);
+    if (m.do === 'scene') seek(start[Math.max(0, Math.min(all.length - 1, Math.floor(Number(m.n)) || 0))] || 0);
+    tell();
+  });
+  window.addEventListener('keydown', function (e) {
+    if (e.key === ' ') { e.preventDefault(); if (playing) stop(); else play(); tell(); }
+    if (e.key === 'Escape') parent.postMessage({ hark: 'escape' }, '*');
+  });
+  place(); tell();
+})();
+</script>`;
+
 /**
  * A page with Hark's script as the only script that runs. The page's own
  * `<script>` blocks are taken out, and a rule placed before anything the
@@ -244,6 +325,12 @@ export function guardedDocument(html: string, runtime: string, nonce: string): s
 export const pickDocument = (html: string, nonce: string) => guardedDocument(html, PICK_RUNTIME, nonce);
 export const pickCanvasDocument = (html: string, nonce: string) => guardedDocument(html, PICK_RUNTIME + WHEEL_RUNTIME, nonce);
 export const pickDeckDocument = (html: string, nonce: string) => guardedDocument(html, DECK_RUNTIME + PICK_RUNTIME, nonce);
+
+/** What a motion's frame loads: the page with its own scripts out (and
+ *  the player an export may have left in it), and Hark's player as the
+ *  only script that runs. Always guarded: a motion plays with the page's
+ *  scripts off, whatever the scripts switch says. */
+export const motionDocument = (html: string, nonce: string) => guardedDocument(withoutPlayer(html), MOTION_RUNTIME, nonce);
 
 /** The document a frame loads when the person may edit words in place:
  *  the page with Hark's edit runtime at the end of the body. */
@@ -309,7 +396,7 @@ export function deckDocument(html: string): string {
  *  policy names each by its hash (lib/frameCsp.test keeps them in step):
  *  a frame inherits that policy, and nothing else inline runs under it. */
 export function frameScripts(): string[] {
-  const all = DECK_RUNTIME + EDIT_RUNTIME + WHEEL_RUNTIME + PICK_RUNTIME;
+  const all = DECK_RUNTIME + EDIT_RUNTIME + WHEEL_RUNTIME + PICK_RUNTIME + MOTION_RUNTIME;
   return [...all.matchAll(/<script[^>]*>([\s\S]*?)<\/script>/g)].map((m) => m[1]);
 }
 

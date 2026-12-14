@@ -183,11 +183,12 @@ const TREES: Record<string, ArtifactTree> = {
       node("billing-v2-rollout", "Billing v2 · rollout deck", "billing-v2-rollout.html", "slides", null, 70, { session_id: "s-billing", task: "Billing endpoint v2" }),
       node("cells-design", "Cells · how a region is wired", "cells-design.html", "design", null, 240, { session_id: "s-keys", task: "Webhook signing keys: rotation plan" }),
       node("keys-screens", "Signing keys · the three screens", "keys-screens.html", "design", null, 90, { session_id: "s-keys", task: "Webhook signing keys: rotation plan" }),
+      node("launch-video", "Webhooks 2.0 · the launch in 30 seconds", "launch-video.html", "motion", null, 30, { session_id: "s-billing", task: "Billing endpoint v2" }),
       node("infra-costs", "Infra costs by month", "infra-costs.sheet.json", "sheet", null, 25, { session_id: "s-billing", task: "Billing endpoint v2" }),
       node("usage", "Dashboard: webhook usage", "usage.dash.json", "data", null, 40, { session_id: "s-billing", task: "Billing endpoint v2" }),
       node("release-plan", "Release 0.11 plan", "release-plan.board.json", "board", null, 90),
     ],
-    order: { "": ["overview", "decisions", "billing-v2-rollout", "cells-design", "keys-screens", "infra-costs", "usage", "release-plan"], decisions: ["adr-003-spend-ceiling", "adr-004-one-window"] },
+    order: { "": ["overview", "decisions", "billing-v2-rollout", "cells-design", "keys-screens", "launch-video", "infra-costs", "usage", "release-plan"], decisions: ["adr-003-spend-ceiling", "adr-004-one-window"] },
   },
   infra: {
     nodes: [
@@ -251,6 +252,52 @@ Postgres, one queue. Owned by the payments team; paged through infra.
 <div class="cell" style="left:820px;top:300px"><h3>mx · Mexico</h3><small>regional cell</small><p>Same shape as ph.</p></div>
 <div class="cell" style="left:1170px;top:300px"><h3>eu · Europe</h3><small>dedicated cell</small><p>Own writer, own keys.</p></div>
 <div class="cell" style="left:120px;top:560px;width:1350px;height:300px;background:#f6f6f6;border-color:#9aa3b2"><h3>What every cell carries</h3><p>Gateway, queue, a Postgres with its own keys, the metrics agent. Nothing crosses a cell but the control plane's replication.</p></div>
+</body></html>`,
+  // A motion: scenes and css, no player of its own (Hark's viewer plays it).
+  "launch-video": `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="hark-kind" content="motion"><title>Webhooks 2.0 · the launch in 30 seconds</title>
+<style>
+  section { background: radial-gradient(1200px 600px at 20% 10%, #1d2a4d, #0b0e14); color: #eef2ff; font: 600 30px/1.2 -apple-system, "Segoe UI", sans-serif; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 26px; text-align: center; }
+  h1 { font-size: 96px; letter-spacing: -.03em; margin: 0; } h2 { font-size: 62px; letter-spacing: -.02em; margin: 0; } p { margin: 0; color: #a9b4d0; font-weight: 500; }
+  .up { animation: up .7s cubic-bezier(.2, .8, .2, 1) both; } .pop { animation: pop .5s cubic-bezier(.2, 1.4, .4, 1) both; }
+  .d1 { animation-delay: .5s; } .d2 { animation-delay: 1s; } .d3 { animation-delay: 1.5s; } .d4 { animation-delay: 2s; } .d5 { animation-delay: 2.5s; }
+  .row { display: flex; gap: 14px; flex-wrap: wrap; justify-content: center; max-width: 1040px; }
+  .url { font: 500 20px ui-monospace, Menlo, monospace; padding: 10px 16px; border-radius: 10px; background: rgba(255, 255, 255, .07); border: 1px solid rgba(255, 255, 255, .12); color: #c8d3f5; }
+  .win { width: 760px; border-radius: 14px; background: #121722; border: 1px solid rgba(255, 255, 255, .14); box-shadow: 0 30px 80px rgba(0, 0, 0, .5); text-align: left; overflow: hidden; }
+  .win b { display: block; padding: 12px 18px; font-size: 16px; color: #8ea0c9; border-bottom: 1px solid rgba(255, 255, 255, .08); }
+  .win div { padding: 14px 18px; font: 500 20px ui-monospace, Menlo, monospace; color: #c8d3f5; border-bottom: 1px solid rgba(255, 255, 255, .05); }
+  .ok { color: #9ece6a; } .key { padding: 8px 16px; border-radius: 10px; border: 1px solid rgba(255, 255, 255, .25); background: rgba(255, 255, 255, .08); font: 600 26px ui-monospace, Menlo, monospace; }
+  .bar { width: 0; height: 6px; border-radius: 3px; background: #7aa2f7; animation: grow 3s .6s ease-out both; }
+  @keyframes up { from { opacity: 0; transform: translateY(28px); } to { opacity: 1; transform: none; } }
+  @keyframes pop { from { opacity: 0; transform: scale(.8); } to { opacity: 1; transform: none; } }
+  @keyframes grow { to { width: 640px; } }
+</style></head><body>
+<section data-scene="A thousand URLs" data-duration="5">
+  <h2 class="up">A thousand URLs to keep alive</h2>
+  <div class="row"><span class="url pop d1">shop.example.test/hooks</span><span class="url pop d2">billing.example.test/in</span><span class="url pop d3">crm.example.test/events</span><span class="url pop d4">ops.example.test/alerts</span><span class="url pop d5">…and 996 more</span></div>
+</section>
+<section data-scene="It all fits" data-duration="5.5">
+  <h2 class="up">One endpoint. Every event.</h2>
+  <div class="bar"></div>
+  <p class="up d3">Signed, retried and replayed for you</p>
+</section>
+<section data-scene="The product" data-duration="6">
+  <div class="win up"><b>Deliveries · last minute</b><div class="up d1">order.paid <span class="ok">200 · 41 ms</span></div><div class="up d2">invoice.sent <span class="ok">200 · 38 ms</span></div><div class="up d3">refund.made <span class="ok">retried · 200</span></div></div>
+  <p class="up d5">Every delivery, with its retries, in one list</p>
+</section>
+<section data-scene="Shortcuts" data-duration="4.5">
+  <h2 class="up">Replay any event</h2>
+  <div class="row"><span class="key pop d1">R</span><span class="key pop d2">⇧R</span><span class="key pop d3">/</span></div>
+  <p class="up d4">From the keyboard, without leaving the list</p>
+</section>
+<section data-scene="Coming soon" data-duration="5">
+  <p class="up">Next</p>
+  <h2 class="up d1">Signing keys that rotate themselves</h2>
+  <p class="up d3">In beta this quarter</p>
+</section>
+<section data-scene="One URL" data-duration="4">
+  <h1 class="pop">Webhooks 2.0</h1>
+  <p class="up d2">One URL instead of a thousand</p>
+</section>
 </body></html>`,
   "keys-screens": `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="hark-kind" content="design"><meta name="hark-canvas" content="1200x800"><title>Signing keys</title>
 <style>body{margin:0;font:15px/1.45 -apple-system,"Segoe UI",sans-serif;color:#1f2430;background:#fff}section{position:relative;width:1200px;height:800px;box-sizing:border-box;padding:56px 72px;background:#fff;overflow:hidden}section[data-size]{width:390px;height:844px;padding:44px 24px}h1{margin:0 0 6px;font-size:30px;letter-spacing:-.02em}p.lead{margin:0 0 28px;color:#5b6475}.row{display:flex;align-items:center;gap:16px;padding:16px 18px;border:1px solid #dfe3ea;border-radius:12px;margin-bottom:12px}.row b{flex:1}.tag{font-size:12px;padding:2px 9px;border-radius:999px;background:#e8f5ec;color:#1d7a3d}.tag.old{background:#fdf1dc;color:#9a6a12}.btn{display:inline-block;padding:10px 18px;border-radius:9px;background:#2f5fd1;color:#fff;font-weight:600}.btn.ghost{background:#eef1f6;color:#1f2430}.box{border:1px solid #dfe3ea;border-radius:14px;padding:26px;max-width:560px}.mono{font:13px ui-monospace,Menlo,monospace;background:#f3f5f9;padding:12px 14px;border-radius:9px;display:block;margin:14px 0 20px}</style></head>
@@ -525,6 +572,7 @@ function demoSheetEdit(op: Record<string, unknown>) {
 }
 
 const demoComments: Record<string, { id: string; at: string; text: string; anchor: unknown; resolved: boolean }[]> = {
+  "launch-video": [{ id: "c1", at: "2026-11-10T18:40:00Z", text: "@hark the three rows come in too fast to read: give each a full second", anchor: { kind: "scene", n: 2, name: "The product" }, resolved: false }],
   "keys-screens": [
     { id: "c1", at: "2026-11-12T16:20:00Z", text: "@hark call it \"Rotate key\", the same words as the next screen", anchor: { kind: "element", path: ["Keys", "Rotate button"], text: "Rotate now", html: '<span class="btn" data-part="Rotate button">', x: 72, y: 294, w: 117, h: 42, slide: 0, board: "Keys" }, resolved: false },
     { id: "c2", at: "2026-11-12T16:31:00Z", text: "the legacy banner is gone for good, right?", anchor: { kind: "element", path: ["Keys", "Legacy banner"], text: "A legacy key is still in use", html: '<div class="banner" data-part="Legacy banner">', x: 72, y: 380, w: 420, h: 48, slide: 0, board: "Keys" }, resolved: false },
@@ -618,7 +666,8 @@ const C: Record<string, (a: Args) => unknown> = {
     const text = String(a?.text ?? "");
     if (text.startsWith('{"title":"Infra costs by month"')) demoSheet.view = { ...demoSheet.view, computed: JSON.parse(text), raw: text };
   },
-  artifact_comments: (a) => demoComments[String(a?.id ?? "")] ?? [
+  // A copy: the list is added to in place, and the same array would not redraw the page.
+  artifact_comments: (a) => demoComments[String(a?.id ?? "")]?.slice() ?? [
     { id: "c1", at: "2026-11-10T18:40:00Z", text: "@hark the legacy row already migrated: drop it", anchor: { kind: "cell", tab: 0, row: 2, col: 0, tab_name: "Monthly" }, resolved: false, sent: { at: "2026-11-10T18:40:30Z", task: "Billing endpoint v2" }, answered_at: "2026-11-10T18:42:00Z" },
     { id: "c2", at: "2026-11-10T19:02:00Z", text: "check the october number against the invoice", anchor: { kind: "page" }, resolved: false },
   ],
@@ -892,6 +941,7 @@ export function demoInvoke<T>(cmd: string, args?: Record<string, unknown>): Prom
 const RECIPES = [
   { command: "design", kind: "design", description: "Screens of a flow, side by side on a canvas", parts: "artboards", source: "builtin", questions: [{ label: "Size", options: ["One screen", "A flow of 3 to 5", "The whole journey"] }, { label: "Fidelity", options: ["Wireframe", "High fidelity"] }] },
   { command: "doc", kind: "doc", description: "A document with a summary, the body and what is open", parts: "sections", source: "builtin", questions: [{ label: "Format", options: ["Decision record", "Proposal", "Runbook"] }] },
+  { command: "motion", kind: "motion", description: "A short video, scene by scene", parts: "scenes", source: "builtin", questions: [{ label: "Length", options: ["15 s", "30 s", "60 s"] }, { label: "Style", options: ["Windows in order", "Big type", "Diagram"] }] },
   { command: "sheet", kind: "sheet", description: "A sheet with columns, rows and totals", parts: "tabs", source: "builtin", questions: [{ label: "Formulas", options: ["Totals only", "Totals and averages"] }] },
   { command: "slides", kind: "slides", description: "A deck with one idea per slide", parts: "slides", source: "builtin", questions: [{ label: "Length", options: ["5 slides", "10 slides"] }, { label: "Tone", options: ["Internal", "For a client"] }] },
   { command: "weekly", kind: "doc", description: "The week's note for the team, from the board", parts: "sections", source: "user", questions: [] },

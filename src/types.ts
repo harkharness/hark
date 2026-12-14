@@ -9,9 +9,9 @@ export type Reply = {
 export type Project = { name: string; path: string };
 
 /** Artifacts: the documentation tree of a space (mirror of domain::artifacts). */
-export type ArtifactKind = "doc" | "slides" | "design" | "sheet" | "board" | "data";
+export type ArtifactKind = "doc" | "slides" | "design" | "motion" | "sheet" | "board" | "data";
 /** Every kind, in the order the pickers show them. */
-export const ARTIFACT_KINDS: ArtifactKind[] = ["doc", "slides", "design", "sheet", "board", "data"];
+export const ARTIFACT_KINDS: ArtifactKind[] = ["doc", "slides", "design", "motion", "sheet", "board", "data"];
 
 /** One item of the list of the day (domain::demands). */
 export type Demand = {
@@ -185,6 +185,8 @@ export type CommentAnchor =
   | { kind: "note"; id: string }
   | { kind: "panel"; index: number; title?: string | null }
   | { kind: "slide"; n: number }
+  /** A scene of a motion page: its place in the order, and the name the page gives it. */
+  | { kind: "scene"; n: number; name?: string | null }
   | { kind: "quote"; text: string }
   /** A mark drawn over an html page: a rectangle, a stroke (points) or a point (w = h = 0), in page pixels. */
   | { kind: "region"; x: number; y: number; w: number; h: number; slide?: number | null; board?: string | null; points?: [number, number][] | null; over?: string | null }
