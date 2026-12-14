@@ -29,7 +29,7 @@ One call of its own: an update check against the GitHub releases, which you can 
 
 ## Windows or Linux?
 
-macOS 12 or newer today, Apple Silicon and Intel. Linux and Windows are the next releases; [help us test them](/docs/en/build/testing-other-agents-and-oss/).
+macOS 12 or newer (Apple Silicon and Intel) and Linux (Ubuntu 22.04 or equivalent, x86_64 and arm64) today. Windows is next; [help us test](/docs/en/build/testing-other-agents-and-oss/).
 
 ## Is Hark affiliated with Anthropic, Google or OpenAI?
 

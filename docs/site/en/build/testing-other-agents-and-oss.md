@@ -5,7 +5,7 @@ sidebar:
   order: 5
 ---
 
-Most of the testing so far was done with the Claude Code CLI on macOS, Apple Silicon and Intel. Gemini CLI, Codex and the other ACP agents run, and ship, but have seen far fewer hours. Linux and Windows are the next releases and are not usable yet. This is where help matters most.
+Most of the testing so far was done with the Claude Code CLI on macOS, Apple Silicon and Intel. Gemini CLI, Codex and the other ACP agents run, and ship, but have seen far fewer hours. Linux ships since 0.11 (Ubuntu 22.04 or equivalent, x86_64 and arm64) and has seen fewer hours still; Windows is next and is not usable yet. This is where help matters most.
 
 ## Testing another agent
 
@@ -18,7 +18,7 @@ What we most want to know: did permissions arrive as cards, did the model and ef
 
 ## Testing another OS
 
-The ports are tracked in the repository. What is known to be macOS-only today: text to speech (`say`), the cue sounds, the Metal build of the speech model, opening files in the Finder, the window's overlay title bar, the shortcuts (`Cmd`), and the installer. If you can build from source on Linux or Windows, the most useful report is the first thing that breaks, with the build log.
+The ports are tracked in the repository. Linux ships as a `.deb` and an AppImage; there the voice speaks through Speech Dispatcher and the speech model runs on the CPU, and `scripts/dev-linux.sh` installs what a build needs on Ubuntu and runs the app. If you run Hark on another distro or desktop, say which, and what did not behave as the docs say. Windows is not ported yet: if you can build from source there, the most useful report is the first thing that breaks, with the build log.
 
 ## Reporting
 

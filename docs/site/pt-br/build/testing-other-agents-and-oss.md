@@ -3,10 +3,10 @@ title: Testar outros agentes e sistemas
 description: A maior parte do Hark foi testada com o Claude Code no macOS. Veja como ajudar com o resto.
 sidebar:
   order: 5
-source_hash: 4d797b816b55
+source_hash: 1cf073196d61
 ---
 
-A maior parte dos testes até agora foi feita com o CLI do Claude Code no macOS, Apple Silicon e Intel. Gemini CLI, Codex e os outros agentes ACP rodam, e são publicados, mas viram bem menos horas de uso. Linux e Windows são as próximas releases e ainda não são usáveis. É aqui que ajuda importa mais.
+A maior parte dos testes até agora foi feita com o CLI do Claude Code no macOS, Apple Silicon e Intel. Gemini CLI, Codex e os outros agentes ACP rodam, e são publicados, mas viram bem menos horas de uso. O Linux é publicado desde a 0.11 (Ubuntu 22.04 ou equivalente, x86_64 e arm64) e viu menos horas ainda; o Windows é o próximo e ainda não é usável. É aqui que ajuda importa mais.
 
 ## Testar outro agente
 
@@ -19,7 +19,7 @@ O que mais queremos saber: as permissões chegaram como cartões, as pílulas de
 
 ## Testar outro sistema
 
-Os ports são acompanhados no repositório. O que se sabe que é só macOS hoje: texto em fala (`say`), os sons de aviso, o build Metal do modelo de fala, abrir arquivos no Finder, a barra de título sobreposta da janela, os atalhos (`Cmd`) e o instalador. Se você consegue compilar do código-fonte no Linux ou no Windows, o relato mais útil é a primeira coisa que quebra, com o log do build.
+Os ports são acompanhados no repositório. O Linux é publicado como `.deb` e AppImage; nele a voz fala pelo Speech Dispatcher e o modelo de fala roda na CPU, e o `scripts/dev-linux.sh` instala o que um build precisa no Ubuntu e roda o app. Se você usa o Hark em outra distro ou outro desktop, diga qual, e o que não se comportou como a documentação diz. O Windows ainda não foi portado: se você consegue compilar do código-fonte nele, o relato mais útil é a primeira coisa que quebra, com o log do build.
 
 ## Reportar
 

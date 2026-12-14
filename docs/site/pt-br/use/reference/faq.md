@@ -5,7 +5,7 @@ sidebar:
   order: 4
 banner:
   content: "<b>O Hark está em desenvolvimento.</b> A maior parte dos testes até agora foi feita com o CLI do Claude Code no macOS. Usa outro agente ou sistema? <a href=\"/docs/pt-br/build/testing-other-agents-and-oss/\">Ajude a testar.</a>"
-source_hash: 35ba33dd1a73
+source_hash: c4a716806154
 ---
 
 ## O Hark usa a minha assinatura?
@@ -30,7 +30,7 @@ Uma chamada própria: uma verificação de atualização nas releases do GitHub,
 
 ## Windows ou Linux?
 
-macOS 12 ou mais novo hoje, Apple Silicon e Intel. Linux e Windows são as próximas releases; [ajude a testá-las](/docs/pt-br/build/testing-other-agents-and-oss/).
+macOS 12 ou mais novo (Apple Silicon e Intel) e Linux (Ubuntu 22.04 ou equivalente, x86_64 e arm64) hoje. O Windows é o próximo; [ajude a testar](/docs/pt-br/build/testing-other-agents-and-oss/).
 
 ## O Hark é afiliado à Anthropic, ao Google ou à OpenAI?
 
