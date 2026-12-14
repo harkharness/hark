@@ -56,7 +56,9 @@ type Handlers = {
   /** A project is put on screen with no task: a fresh chat there. */
   onFocusProject?: (project: import("../types").Project) => void;
   /** An agent wrote an artifact page: whoever shows the tree re-reads it. */
-  onArtifactWritten?: (space: string, id: string, taskId?: string | null) => void;
+  onArtifactWritten?: (space: string, id: string, taskId?: string | null, path?: string | null) => void;
+  /** A page is being written: its text so far, to show and nothing else. */
+  onPageDraft?: (taskId: string, draft: import("../lib/pageDraft").PageDraft) => void;
   /** A request was added or done: the list of the day changed. */
   onDemandsChanged?: () => void;
   /** "Foca no billing" / "volta" spoken: the main window moves the focus. */
@@ -330,7 +332,9 @@ export function useHarkEvents(h: Handlers) {
       } else if (ev.kind === "focus_project") {
         h.onFocusProject?.(ev.project);
       } else if (ev.kind === "artifact_written") {
-        h.onArtifactWritten?.(ev.space, ev.id, ev.task_id);
+        h.onArtifactWritten?.(ev.space, ev.id, ev.task_id, ev.path);
+      } else if (ev.kind === "page_draft") {
+        h.onPageDraft?.(ev.task_id, { space: ev.space, path: ev.path, text: ev.text, done: ev.done });
       } else if (ev.kind === "demands_changed") {
         h.onDemandsChanged?.();
       } else if (ev.kind === "notification") {

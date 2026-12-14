@@ -331,7 +331,7 @@ fn attach_pending_pages(
                 // The chat wrote the page: the @hark comments sent to it
                 // are answered (the version it wrote is the answer).
                 let _ = hark_core::app::artifacts::comments_answered(&store, &page.space, &page.path, origin.session_id.as_deref(), origin.task.as_deref(), &now_iso());
-                emit_event(app, serde_json::json!({ "kind": "artifact_written", "space": page.space, "id": node.id, "task_id": task_id }));
+                emit_event(app, serde_json::json!({ "kind": "artifact_written", "space": page.space, "id": node.id, "path": page.path, "task_id": task_id }));
                 notify(app, hark_core::domain::notifications::Event::ArtifactWritten {
                     space: page.space.clone(),
                     id: node.id.clone(),
@@ -1413,8 +1413,30 @@ fn start_worker_titled(
         // the two for minutes. The origin is attached once the result is
         // in, when the file is there (a 5 s retry used to give up first).
         let mut pending_pages: Vec<(hark_core::domain::artifact_links::Written, hark_core::domain::artifacts::Origin)> = Vec::new();
+        // Where pages live, as of the file being written now: asked once
+        // per file, not once per piece of it.
+        let mut draft_homes: Option<(String, Vec<hark_core::domain::pages_home::Home>)> = None;
         for event in rx.iter() {
             match event {
+                // A page while it is written (Claude Code only). The path
+                // is only COMPARED with where pages live and the text only
+                // goes to the window, which shows it in the frame a page
+                // is shown in: nothing here opens, writes or runs anything
+                // (SECURITY.md, "A page while it is written").
+                ClaudeEvent::FileDraft { path, text, done } => {
+                    if draft_homes.as_ref().is_none_or(|(of, _)| *of != path) {
+                        draft_homes = Some((path.clone(), store_for(&config).homes()));
+                    }
+                    let homes = draft_homes.as_ref().map(|(_, homes)| homes.as_slice()).unwrap_or_default();
+                    let root = artifacts_root(&config);
+                    if let Some(page) = hark_core::domain::write_draft::page_draft(&path, &text, &root.to_string_lossy(), homes) {
+                        emit_event(
+                            &app2,
+                            serde_json::json!({ "kind": "page_draft", "task_id": task2,
+                                "space": page.space, "path": page.path, "text": page.text, "done": done }),
+                        );
+                    }
+                }
                 ClaudeEvent::SessionStarted { session_id, slash_commands, mcp_servers } => {
                     current_session = session_id.clone();
                     if let Some(rec) = &recorder {

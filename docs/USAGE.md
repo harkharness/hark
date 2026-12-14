@@ -449,6 +449,21 @@ endpoint` and three things happen before the agent spends anything:
   per write, so the page grows in front of you. A chip over the page says
   *planning*, *writing*, *saving*: those are the turn's own events, not a
   guess.
+- **The page while it is written** (Claude Code). The page shows before
+  the write even runs: as the agent writes the file, the tab draws the
+  text so far a few times a second, under a bar that says *Being
+  written*, then *Written, not saved yet* while the write waits to run
+  or to be allowed. It is a preview: nothing is saved from it, the page
+  on disk and its versions only move when the write runs, and a turn
+  that fails or is stopped takes the preview away and leaves the page as
+  it was. Over a page that already exists, *Show the saved page* puts
+  the saved one back on screen while the agent writes. Nothing in a
+  preview runs (no script of an html page, no link, no button), so a
+  design shows as plain html until it lands. Markdown and html only: a
+  sheet, a board or a dashboard is data and shows whole, and so does a
+  change made piece by piece (`Edit`) instead of the file written whole.
+  The other agents say nothing until a write is done: with them the page
+  shows when each write lands.
 
 The reply ends with a short report (what was made, what is invented,
 what was not checked) and its next steps as **buttons**: a click sends

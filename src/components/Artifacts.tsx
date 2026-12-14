@@ -5,6 +5,8 @@ import { STAGE_H, STAGE_W, applyTextEdit, canvasDocument, canvasSize, deckDocume
 import { playableDocument, scenes as motionScenes } from "../lib/motion";
 import MotionView from "./MotionView";
 import { t } from "../lib/i18n";
+import DraftPreview, { useHeldDraft } from "./DraftPreview";
+import { draftOf, type Drafts } from "../lib/pageDraft";
 import { childrenOf, crumbOf, kindCounts, recents, rows } from "../lib/artifacts";
 import FileViewer from "./FileViewer";
 import SharePopover, { type ShareRow } from "./SharePopover";
@@ -44,7 +46,7 @@ const BASE_STYLE = `<style>
   a { color: #2f5fd1; }
   @media (prefers-color-scheme: dark) { body { background: #12151c; color: #d6dae3; } pre { background: #1b1f29; } td, th { border-color: #333; } a { color: #7aa2f7; } }
 </style>`;
-function withBaseStyle(html: string): string {
+export function withBaseStyle(html: string): string {
   return withTodoStyle(/<style[\s>]|<link[^>]+stylesheet/i.test(html) ? html : BASE_STYLE + html);
 }
 
@@ -1291,8 +1293,11 @@ export function ArtifactPane({
   onSendTo,
   onTalk,
   recentChats = [],
+  drafts,
 }: {
   sel: { space: string; id: string };
+  /** The pages the chat beside this one is writing now (lib/pageDraft). */
+  drafts?: Drafts;
   /** "Talk" on a page: its link goes to the field of the chat beside it. */
   onTalk?: (text: string) => void;
   /** A page named inside the page (a child, a linked doc) replaces it. */
@@ -1343,8 +1348,16 @@ export function ArtifactPane({
   }, [sel.id, page?.node.id]);
 
   const colour = colourOf(spaces.find((s) => s.name === sel.space)?.project ?? undefined);
+  // This page, while the agent writes it again: shown over the saved one,
+  // which stays as it is underneath (and on disk) until the write lands.
+  const draft = useHeldDraft(page ? draftOf(drafts, sel.space, page.node.path) : null, page);
+  const [peek, setPeek] = useState(false);
+  useEffect(() => {
+    if (!draft) setPeek(false);
+  }, [draft]);
   return (
     <div className="art-pane">
+      {draft && <DraftPreview draft={draft} prepare={withBaseStyle} saved={peek} onSaved={() => setPeek((on) => !on)} />}
       {error && <div className="art-error">{error}</div>}
       {page && tree ? (
         <Page

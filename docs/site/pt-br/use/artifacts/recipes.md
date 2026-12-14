@@ -5,7 +5,7 @@ sidebar:
   order: 4
 banner:
   content: "<b>O Hark está em desenvolvimento.</b> A maior parte dos testes até agora foi feita com o CLI do Claude Code no macOS. Usa outro agente ou sistema? <a href=\"/docs/pt-br/build/testing-other-agents-and-oss/\">Ajude a testar.</a>"
-source_hash: 0586030fa05c
+source_hash: 24811e74f25d
 ---
 
 Uma **receita** é um comando que leva o próprio roteiro. `/design`, `/slides`, `/doc`, `/sheet` e `/motion` vêm com o Hark e ficam no topo da paleta do `/` em qualquer chat. Uma receita faz uma página, e você vê a página sendo feita.
@@ -24,6 +24,17 @@ Depois o agente trabalha à vista:
 - **O que ele está fazendo.** Um chip sobre a página diz *planejando*, *escrevendo*, *salvando*. São os eventos do próprio turno, nunca um palpite por tempo.
 
 Uma receita não pergunta antes de começar. O que ela teve de decidir, diz no fim.
+
+## A página enquanto é escrita
+
+Com o **Claude Code**, a página aparece antes mesmo de a escrita rodar. Enquanto o agente escreve o arquivo, a aba desenha o texto até ali algumas vezes por segundo, sob uma barra que diz *Sendo escrita*, e depois *Escrita, ainda não salva* enquanto a escrita espera para rodar ou para ser permitida.
+
+- **É uma prévia.** Nada dela é salvo. A página no disco e as versões dela só mudam quando a escrita roda. Um turno que falha ou é interrompido leva a prévia embora e deixa a página como estava.
+- **A página que já existe fica a um clique.** *Ver a página salva* põe a salva de volta na tela enquanto o agente escreve por cima; *Voltar à prévia* retorna.
+- **Nada nela roda.** Os scripts de uma página html não rodam na prévia, e os links e botões dela não fazem nada. Um design aparece como html simples até chegar, e então no canvas.
+- **Só texto e html.** Uma planilha, um quadro ou um painel é dado: metade de um não é nada, então ele aparece inteiro quando a escrita chega. O mesmo vale para a mudança que o agente faz pedaço a pedaço em vez de escrever o arquivo inteiro.
+
+Os outros agentes não dizem o que estão escrevendo até estar escrito. Com eles a página aparece quando cada escrita chega, do esqueleto em diante, como descrito acima.
 
 ## O relatório, e opções como botões
 

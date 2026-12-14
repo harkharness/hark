@@ -971,14 +971,28 @@ async function playRecipe(): Promise<void> {
       tree.order[""] = [...(tree.order[""] ?? []), "onboarding"];
     }
     PAGE_TEXT.onboarding = onboarding(done);
-    demoEmit("hark", { kind: "artifact_written", space: "webhook-api", id: "onboarding", task_id: task });
+    demoEmit("hark", { kind: "artifact_written", space: "webhook-api", id: "onboarding", path: "onboarding.html", task_id: task });
+  };
+  // The page while it is written, as Claude Code's stream brings it: all
+  // of the text so far, a few times a second, cut wherever a piece ends.
+  const stream = async (text: string) => {
+    const piece = Math.max(160, Math.ceil(text.length / 16));
+    for (let at = piece; at < text.length; at += piece) {
+      demoEmit("hark", { kind: "page_draft", task_id: task, space: "webhook-api", path: "onboarding.html", text: text.slice(0, at), done: false });
+      await sleep(240);
+    }
+    demoEmit("hark", { kind: "page_draft", task_id: task, space: "webhook-api", path: "onboarding.html", text, done: true });
   };
   demoEmit("hark", { kind: "phase", task_id: task, phase: "thinking" });
   await sleep(1800);
   for (let done = 0; done <= 3; done += 1) {
     demoEmit("hark", { kind: "phase", task_id: task, phase: "calling" });
-    await sleep(1600);
-    demoEmit("hark", { kind: "worker", task_id: task, name: done === 0 ? "Write" : "Edit", input: JSON.stringify({ file_path: "/Users/ana/.hark/artifacts/webhook-api/onboarding.html" }) });
+    // The skeleton and the last pass are written whole (a Write, which
+    // shows as it is written); the ones between are edits, which do not.
+    const whole = done === 0 || done === 3;
+    await sleep(whole ? 600 : 1600);
+    if (whole) await stream(onboarding(done));
+    demoEmit("hark", { kind: "worker", task_id: task, name: whole ? "Write" : "Edit", input: JSON.stringify({ file_path: "/Users/ana/.hark/artifacts/webhook-api/onboarding.html" }) });
     await sleep(500);
     write(done);
     demoEmit("hark", { kind: "tool_result", task_id: task, content: "ok", is_error: false });

@@ -5,7 +5,7 @@ sidebar:
   order: 4
 banner:
   content: "<b>Hark está en desarrollo.</b> La mayor parte de las pruebas hasta ahora se hizo con el CLI de Claude Code en macOS. ¿Usas otro agente u otro sistema? <a href=\"/docs/es/build/testing-other-agents-and-oss/\">Ayúdanos a probarlo.</a>"
-source_hash: 0586030fa05c
+source_hash: 24811e74f25d
 ---
 
 Una **receta** es un comando que lleva su propio guion. `/design`, `/slides`, `/doc`, `/sheet` y `/motion` vienen con Hark y están al principio de la paleta de `/` en cualquier chat. Una receta hace una página, y tú ves cómo se hace.
@@ -24,6 +24,17 @@ Después el agente trabaja a la vista:
 - **Qué está haciendo.** Una etiqueta sobre la página dice *planificando*, *escribiendo*, *guardando*. Son los eventos del propio turno, nunca una suposición por tiempo.
 
 Una receta no pregunta antes de empezar. Lo que tuvo que decidir, lo dice al final.
+
+## La página mientras se escribe
+
+Con **Claude Code**, la página aparece antes incluso de que la escritura se ejecute. Mientras el agente escribe el archivo, la pestaña dibuja el texto hasta ese punto varias veces por segundo, bajo una barra que dice *Being written*, y después *Written, not saved yet* mientras la escritura espera a ejecutarse o a ser permitida.
+
+- **Es una vista previa.** Nada de ella se guarda. La página en el disco y sus versiones solo cambian cuando la escritura se ejecuta. Un turno que falla o se detiene se lleva la vista previa y deja la página como estaba.
+- **La página que ya existe queda a un clic.** *Show the saved page* vuelve a poner en pantalla la guardada mientras el agente escribe encima; *Back to the preview* regresa.
+- **Nada en ella se ejecuta.** Los scripts de una página html no se ejecutan en la vista previa, y sus enlaces y botones no hacen nada. Un diseño aparece como html simple hasta que llega, y entonces en su lienzo.
+- **Solo texto y html.** Una hoja, un tablero o un panel son datos: la mitad de uno no es nada, así que aparece entero cuando la escritura llega. Lo mismo vale para el cambio que el agente hace trozo a trozo en lugar de escribir el archivo entero.
+
+Los otros agentes no dicen qué están escribiendo hasta que está escrito. Con ellos la página aparece cuando llega cada escritura, desde el esqueleto, como se describe arriba.
 
 ## El informe, y opciones como botones
 

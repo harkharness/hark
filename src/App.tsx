@@ -57,6 +57,7 @@ import { recipeCall, unanswered, withAnswers, type Recipe } from "./lib/recipes"
 import { optionWords, replyOptions } from "./lib/options";
 import { presence, type Presence } from "./lib/presence";
 import MakingPane from "./components/MakingPane";
+import { NONE as NO_DRAFTS, dropped, latest, took, type Drafts, type PageDraft } from "./lib/pageDraft";
 import Transcript from "./components/Transcript";
 import EmptyProject from "./components/EmptyProject";
 import WorkerChips from "./components/WorkerChips";
@@ -469,6 +470,8 @@ export default function App({
   /** Pages the agent wrote in the turn that is running, by chat: those
    *  are the ones that say what it is doing (lib/presence). */
   const [madeNow, setMadeNow] = useState<Record<string, string[]>>({});
+  // Pages being written right now, per thread: shown, never saved.
+  const [draftsByThread, setDraftsByThread] = useState<Record<string, Drafts>>({});
   /** The recipes of this machine, Hark's and the person's folder: read at
    *  start and when the window comes back (a file edited meanwhile). */
   const [recipes, setRecipes] = useState<Recipe[]>([]);
@@ -1233,12 +1236,28 @@ export default function App({
       setView("chat");
       startDraftRef.current(project);
     }, []),
-    onArtifactWritten: useCallback((space: string, id: string, taskId?: string | null) => {
+    onPageDraft: useCallback((taskId: string, draft: PageDraft) => {
+      const thread = labelFor(taskId);
+      setDraftsByThread((m) => {
+        const was = m[thread] ?? NO_DRAFTS;
+        const next = took(was, draft);
+        return next === was ? m : { ...m, [thread]: next };
+      });
+      // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, []),
+    onArtifactWritten: useCallback((space: string, id: string, taskId?: string | null, path?: string | null) => {
       setArtTick((n) => n + 1);
       if (!taskId) return;
       // Made in view: the page a chat's agent writes gets a tab beside
       // that chat, and takes the place of the tab a recipe opened for it.
       const thread = labelFor(taskId);
+      // The page is there: its preview gives way to it.
+      setDraftsByThread((m) => {
+        const was = m[thread];
+        if (!was) return m;
+        const next = path ? dropped(was, space, path) : NO_DRAFTS;
+        return next === was ? m : { ...m, [thread]: next };
+      });
       const tab = pageTab(space, id);
       setPanelByThread((m) => {
         const was = m[thread] ?? NO_PANEL;
@@ -3014,6 +3033,8 @@ export default function App({
     if (keys.length === 0) return;
     // What it wrote is no longer being written.
     setMadeNow((old) => (keys.some((k) => k in old) ? Object.fromEntries(Object.entries(old).filter(([k]) => !keys.includes(k))) : old));
+    // And what it was still writing never became a page: the preview goes.
+    setDraftsByThread((old) => (keys.some((k) => k in old) ? Object.fromEntries(Object.entries(old).filter(([k]) => !keys.includes(k))) : old));
     setTurns((old) => {
       const next = { ...old };
       let hit = false;
@@ -4276,7 +4297,7 @@ export default function App({
           (tab) =>
             tab?.kind === "making" && (
               <div key={tab.id} {...slotOf((x) => x.id === tab.id)}>
-                <MakingPane command={tab.command} pageKind={tab.pageKind} request={tab.request} doing={doingTo(false)} />
+                <MakingPane command={tab.command} pageKind={tab.pageKind} request={tab.request} doing={doingTo(false)} draft={latest(draftsByThread[threadKey])} />
               </div>
             ),
         )}
@@ -4298,6 +4319,7 @@ export default function App({
                   // A page named inside the page: this tab becomes it.
                   onSel={(next) => setPanel((p) => retarget(p, tab.id, pageTab(next.space, next.id)))}
                   tick={artTick}
+                  drafts={draftsByThread[threadKey]}
                   colourOf={colourOf}
                   onOpenTask={(title, sessionId) => void openTaskByTitle(title, sessionId)}
                   onTakeTo={takePageTo}

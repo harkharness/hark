@@ -250,5 +250,8 @@ mod tests {
         let tool = serde_json::json!({ "kind": "worker", "task_id": "t-1", "name": "Bash", "input": "{\"command\":\"rm -rf x\"}" });
         assert_eq!(summarize_event(&tool).unwrap(), "worker task=t-1 tool=Bash");
         assert_eq!(summarize_event(&serde_json::json!({ "kind": "assistant_text", "text": "hi" })), None);
+        // A page while it is written is a body from end to end.
+        let draft = serde_json::json!({ "kind": "page_draft", "task_id": "t-1", "space": "casa", "path": "guia.md", "text": "prose", "done": false });
+        assert_eq!(summarize_event(&draft), None);
     }
 }

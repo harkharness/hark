@@ -318,7 +318,10 @@ export type HarkEvent =
   | { kind: "focus_task"; title: string; session_id?: string | null; project?: Project }
   | { kind: "focus_project"; project: Project }
   /** An agent wrote a page under ~/.hark/artifacts: the tree re-reads. */
-  | { kind: "artifact_written"; space: string; id: string; task_id?: string | null }
+  | { kind: "artifact_written"; space: string; id: string; task_id?: string | null; path?: string | null }
+  /** A page while the agent writes it (Claude Code only): all of its
+   *  text so far. Something to show, never something saved. */
+  | { kind: "page_draft"; task_id: string; space: string; path: string; text: string; done: boolean }
   | { kind: "demands_changed" }
   | { kind: "notification"; notification: Notification }
   | { kind: "attention"; attention: Attention }

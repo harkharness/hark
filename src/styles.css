@@ -4036,6 +4036,34 @@ html.demo .side-drag::before {
   background: color-mix(in srgb, var(--panel) 92%, transparent); border: 1px solid color-mix(in srgb, var(--accent) 45%, transparent);
   border-radius: 999px; padding: 4px 12px; box-shadow: 0 4px 16px rgba(0,0,0,.35); white-space: nowrap;
 }
+/* ---------- A page while it is written (DraftPreview) ----------
+   Over the saved page of a tab, or in the tab that waits for one. The
+   bar says it is not the page yet; under it, the text so far. */
+.art-pane { position: relative; }
+.draft { position: absolute; inset: 0; z-index: 7; display: flex; flex-direction: column; min-height: 0; background: var(--bg); }
+.draft.peeking { position: static; flex: 0 0 auto; background: none; }
+.making.drafting { padding: 0; align-items: stretch; justify-content: flex-start; overflow: hidden; position: relative; }
+.draft-bar {
+  flex: 0 0 auto; display: flex; align-items: center; gap: 8px; padding: 6px 12px;
+  color: var(--accent); font-size: var(--fs-ui); border-bottom: 1px solid color-mix(in srgb, var(--accent) 35%, var(--border));
+  background: color-mix(in srgb, var(--accent) 8%, var(--panel));
+}
+.draft-label { white-space: nowrap; }
+.draft-size { color: var(--dim); font-size: var(--fs-meta); font-variant-numeric: tabular-nums; }
+.draft-peek {
+  margin-left: auto; background: none; border: 1px solid var(--border); border-radius: 6px; padding: 2px 9px;
+  color: var(--text); font: inherit; font-size: var(--fs-meta); cursor: pointer; white-space: nowrap;
+}
+.draft-peek:hover { border-color: var(--accent); color: var(--text-strong); }
+.draft-frames { position: relative; flex: 1; min-height: 0; background: #fff; }
+.draft-frame { position: absolute; inset: 0; width: 100%; height: 100%; border: none; background: #fff; }
+/* The one behind is drawn but not seen: it takes the front once loaded. */
+.draft-frame.back { visibility: hidden; pointer-events: none; }
+.draft-text { flex: 1; min-height: 0; overflow: auto; padding: 16px 20px 40px; }
+.draft-text a { cursor: default; }
+/* To look at: nothing in a draft is a button yet. */
+.draft-text .code-actions { display: none; }
+
 .canvas-todo { margin-left: 8px; font-size: var(--fs-caps); color: var(--warn); border: 1px dashed currentColor; border-radius: 999px; padding: 0 7px; }
 @media (prefers-reduced-motion: reduce) {
   .making-dot, .making-parts.live li, .making-icon { animation: none; }

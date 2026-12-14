@@ -24,6 +24,17 @@ Then the agent works in the open:
 
 A recipe does not ask before it starts. What it had to decide, it says at the end.
 
+## The page while it is written
+
+With **Claude Code**, the page shows before the write even runs. As the agent writes the file, the tab draws the text so far a few times a second, under a bar that says *Being written*, then *Written, not saved yet* while the write waits to run or to be allowed.
+
+- **It is a preview.** Nothing is saved from it. The page on disk and its versions only move when the write runs. A turn that fails or is stopped takes the preview away and leaves the page as it was.
+- **A page that already exists stays one click away.** *Show the saved page* puts the saved one back on screen while the agent writes over it; *Back to the preview* returns.
+- **Nothing in it runs.** The scripts of an html page do not run in the preview, and its links and buttons do nothing. A design shows as plain html until it lands, then on its canvas.
+- **Text and html only.** A sheet, a board or a dashboard is data: half of one is nothing, so it shows whole when the write lands. The same goes for a change the agent makes piece by piece instead of writing the file whole.
+
+Other agents do not say what they are writing until it is written. With them the page shows when each write lands, skeleton first, as described above.
+
 ## The report, and options as buttons
 
 The reply ends with a short report: what was made, what is invented (data, names, numbers) and what was not checked. Under it, the next steps are **buttons**. A click sends that option as your next message; you can always type something else instead. Options under an older reply stay visible and do nothing.

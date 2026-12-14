@@ -2,6 +2,9 @@ import { FileText } from "lucide-react";
 import { t } from "../lib/i18n";
 import { KIND_ICON } from "./kindIcon";
 import { ARTIFACT_KINDS, type ArtifactKind } from "../types";
+import DraftPreview from "./DraftPreview";
+import { withBaseStyle } from "./Artifacts";
+import type { PageDraft } from "../lib/pageDraft";
 
 /**
  * The tab a recipe opens the moment it is called, before any page
@@ -10,16 +13,20 @@ import { ARTIFACT_KINDS, type ArtifactKind } from "../types";
  * page was coming, or where it would show up.
  *
  * It says what was asked and what the agent is doing (the turn's real
- * phase). When the first write lands, this tab
- * becomes the page (lib/panelTabs `landed`). If the turn ends with no
- * page, it says so instead of waiting forever.
+ * phase). With an agent that says what it is writing (Claude Code), the
+ * page shows here as it is written, marked as not saved yet. When the
+ * first write lands, this tab becomes the page (lib/panelTabs `landed`).
+ * If the turn ends with no page, it says so instead of waiting forever.
  */
 export default function MakingPane({
   command,
   pageKind,
   request,
   doing,
+  draft = null,
 }: {
+  /** The page being written now, when the agent says it. */
+  draft?: PageDraft | null;
   command: string;
   pageKind: string;
   request: string;
@@ -27,6 +34,13 @@ export default function MakingPane({
   doing: string | null;
 }) {
   const Icon = (ARTIFACT_KINDS as readonly string[]).includes(pageKind) ? KIND_ICON[pageKind as ArtifactKind] : FileText;
+  if (draft) {
+    return (
+      <div className="making drafting">
+        <DraftPreview draft={draft} prepare={withBaseStyle} />
+      </div>
+    );
+  }
   return (
     <div className="making">
       <div className="making-card">

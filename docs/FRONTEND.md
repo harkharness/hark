@@ -108,6 +108,20 @@ src/
                       numbers. lib/motion.ts is the pure half: the
                       scenes of a page, the timeline, the clock, and the
                       exported file with its own small player
+    DraftPreview.tsx  a page while the agent is still writing it (the
+                      `page_draft` event, Claude Code only): the text so
+                      far under a bar that says it is not the page yet.
+                      Html goes into two frames with an empty `sandbox`,
+                      the new text loaded behind and brought to the
+                      front when ready, so the frames stay and only the
+                      document is replaced; markdown is drawn as text
+                      whose links do nothing. Shown by MakingPane and,
+                      over a page that is being written again, by
+                      ArtifactPane (`useHeldDraft` keeps it until the
+                      page is read again). lib/pageDraft.ts is the pure
+                      part: which files show half written, the drafts a
+                      chat holds, the html cut before a half tag. A
+                      guard: it saves nothing and calls nothing
     PieceLayer.tsx    picks an element of an html page: asks the page's
                       frame what is under the pointer and where a
                       comment's piece is now (lib/piece.ts reads the
@@ -183,7 +197,7 @@ scenes are `home` (Hark's chat with a voice round over the composer),
 `task` (a chat with a permission card and the rail), `page` (a design in
 a tab beside the chat), `recipe` (a chat with nothing pending: type
 `/design …`, then `harkDemo.play()` in the console plays the agent's
-side, skeleton first), `board`, `docs` (a page open in the artifacts
+side, skeleton first, the page showing while it is written), `board`, `docs` (a page open in the artifacts
 view) and `costs`. The README's and
 the site's screenshots are taken here, at 1440×900 and 2× — nothing on
 them is a real project, session or name. `demo.test.ts` fails when a

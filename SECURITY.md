@@ -93,6 +93,20 @@ Also by design:
   as an attachment of the same draft, which you can remove before
   sending. What the picture shows is whatever the page showed: look at
   it before it goes to an agent.
+- A page while it is written is agent output nobody has read yet. With
+  Claude Code, Hark reads the file a `Write` call carries off the
+  stream, before the call is whole and before any permission is asked,
+  and shows it. That path only shows. The file's path is compared, as
+  text, with where pages live (no climbing path, a markdown or html
+  page only) and is never opened; what is not a page being written goes
+  nowhere. The text is bounded, is not written to disk, to the log or
+  to the page's versions, and reaches the window as something to draw:
+  html in a frame with every restriction on (no script runs, not even
+  Hark's own, and nothing in it reaches the app), markdown as text
+  whose links and buttons do nothing. The saved page, its versions and
+  its baseline move only when the agent's write runs, through its
+  permission like any other write, and a turn that ends without it
+  leaves no trace of the preview.
 - The window's policy lets no inline script run, and a page's frame
   inherits it. Hark's own frame scripts are let in one by one, by the
   hash of their text; a test keeps that list in step with the code.
