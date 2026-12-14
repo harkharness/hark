@@ -825,7 +825,7 @@ mod tests {
     fn a_comment_sits_beside_its_page_and_a_hark_request_is_answered_by_the_chat_that_wrote_it() {
         let (_d, s) = store();
         let page = create(&s, "hark", None, "Custos", Kind::Sheet, None, NOW).unwrap();
-        let c = comment_add(&s, "hark", &page.id, "@hark tira a linha do legado", Anchor::Cell { tab: 0, row: 1, col: 0, tab_name: None }, NOW).unwrap();
+        let c = comment_add(&s, "hark", &page.id, "@hark tira a linha do legado", Anchor::Cell { tab: 0, row: 1, col: 0, tab_name: None, rows: None, cols: None }, NOW).unwrap();
         assert!(s.read_aside("hark", "custos.comments.json").unwrap().is_some(), "the comments file sits beside the page");
         let text = comment_send(&s, "hark", &page.id, &c.id, Some("s-1"), Some("Billing"), "2026-10-28T10:05:00Z").unwrap();
         assert!(text.contains("hark://artifacts/hark/custos"), "{text}");

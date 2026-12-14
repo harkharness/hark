@@ -235,7 +235,7 @@ fn tokenize(src: &str) -> Result<Vec<Tok>, String> {
                 }
             }
             out.push(Tok::Str(s));
-        } else if c.is_alphabetic() || c == '_' {
+        } else if c.is_alphabetic() || c == '_' || (c == '$' && chars.get(i + 1).is_some_and(|d| d.is_ascii_alphabetic())) {
             let start = i;
             while i < chars.len() && (chars[i].is_alphanumeric() || chars[i] == '_' || chars[i] == '.' || chars[i] == '$') {
                 i += 1;
@@ -860,7 +860,34 @@ pub enum Op {
     RemoveTab { tab: usize },
     SetFormat { tab: usize, col: usize, format: Option<String> },
     SetWidth { tab: usize, col: usize, width: Option<u32> },
+    /// A block written at once, its first cell at `row`, `col`: what was
+    /// copied, typed as text. `from` is where the block was copied in
+    /// this tab (row, col): its formulas then point as far from their new
+    /// place as they did from the old one. `over` is the size to cover
+    /// (rows, cols): the block repeats to fill it, which is also what the
+    /// fill handle does.
+    Paste {
+        tab: usize,
+        row: usize,
+        col: usize,
+        cells: Vec<Vec<String>>,
+        #[serde(default)]
+        from: Option<[usize; 2]>,
+        #[serde(default)]
+        over: Option<[usize; 2]>,
+    },
+    /// A block emptied: `rows` by `cols` cells from `row`, `col`.
+    Clear { tab: usize, row: usize, col: usize, rows: usize, cols: usize },
+    /// A block taken to another place of the tab. Whatever pointed at a
+    /// cell of the block points at where it went.
+    MoveRange { tab: usize, row: usize, col: usize, rows: usize, cols: usize, to_row: usize, to_col: usize },
 }
+
+/// The most cells one paste, clear or move may touch, and the edge of
+/// the grid they may reach: a clipboard is text from anywhere.
+pub const MAX_BLOCK: usize = 20_000;
+pub const MAX_ROWS: usize = 50_000;
+pub const MAX_COLS: usize = 702;
 
 /// Where a grid position goes after a structural edit: moved, or gone.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -1004,6 +1031,221 @@ fn restructure(tab: &mut Tab, row: &dyn Fn(usize) -> Moved, col: &dyn Fn(usize) 
         .collect();
 }
 
+// ---------- blocks: paste, clear, move ----------
+
+/// One A1 reference as it is written: where it ends, the cell it names
+/// (grid row, column) and which of its two parts a dollar pins.
+struct RefAt {
+    end: usize,
+    row: usize,
+    col: usize,
+    row_pinned: bool,
+    col_pinned: bool,
+}
+
+impl RefAt {
+    fn written(&self, row: usize, col: usize) -> String {
+        format!("{}{}{}{}", if self.col_pinned { "$" } else { "" }, column_name(col), if self.row_pinned { "$" } else { "" }, row)
+    }
+}
+
+/// The reference that starts at `i`, if the text there is one: letters
+/// then digits, each with its optional dollar, and not the start of a
+/// longer name or of a function call.
+fn ref_at(chars: &[char], i: usize) -> Option<RefAt> {
+    let mut j = i;
+    let col_pinned = chars.get(j) == Some(&'$');
+    if col_pinned {
+        j += 1;
+    }
+    let letters_from = j;
+    while j < chars.len() && chars[j].is_ascii_alphabetic() {
+        j += 1;
+    }
+    if j == letters_from || j - letters_from > 3 {
+        return None;
+    }
+    let letters: String = chars[letters_from..j].iter().collect();
+    let row_pinned = chars.get(j) == Some(&'$');
+    if row_pinned {
+        j += 1;
+    }
+    let digits_from = j;
+    while j < chars.len() && chars[j].is_ascii_digit() {
+        j += 1;
+    }
+    if j == digits_from || j - digits_from > 7 {
+        return None;
+    }
+    if chars.get(j).is_some_and(|c| c.is_alphanumeric() || matches!(c, '_' | '.' | '(' | '$')) {
+        return None;
+    }
+    let digits: String = chars[digits_from..j].iter().collect();
+    let (row, col) = parse_ref(&format!("{letters}{digits}"))?;
+    Some(RefAt { end: j, row, col, row_pinned, col_pinned })
+}
+
+/// A formula with every reference rewritten: `one` for a cell alone,
+/// `two` for the ends of a range. Text in quotes is left alone, and so
+/// are the dollars, which the callbacks write back.
+fn map_refs(formula: &str, one: &dyn Fn(&RefAt) -> String, two: &dyn Fn(&RefAt, &RefAt) -> String) -> String {
+    let chars: Vec<char> = formula.chars().collect();
+    let mut out = String::new();
+    let mut i = 0;
+    while i < chars.len() {
+        let c = chars[i];
+        if c == '"' {
+            out.push(c);
+            i += 1;
+            while i < chars.len() {
+                out.push(chars[i]);
+                i += 1;
+                if chars[i - 1] == '"' {
+                    break;
+                }
+            }
+            continue;
+        }
+        let after_word = i > 0 && (chars[i - 1].is_alphanumeric() || matches!(chars[i - 1], '_' | '.' | '$'));
+        if (c.is_ascii_alphabetic() || c == '$') && !after_word {
+            if let Some(a) = ref_at(&chars, i) {
+                if chars.get(a.end) == Some(&':') {
+                    if let Some(b) = ref_at(&chars, a.end + 1) {
+                        out.push_str(&two(&a, &b));
+                        i = b.end;
+                        continue;
+                    }
+                }
+                out.push_str(&one(&a));
+                i = a.end;
+                continue;
+            }
+        }
+        out.push(c);
+        i += 1;
+    }
+    out
+}
+
+/// A copied formula in its new place: each reference as far from it as
+/// it was from the old one, the pinned parts where they were. One that
+/// would leave the grid is `#REF!`.
+fn shift_refs(formula: &str, rows: isize, cols: isize) -> String {
+    let moved = |r: &RefAt| -> Option<String> {
+        let row = if r.row_pinned { r.row as isize } else { r.row as isize + rows };
+        let col = if r.col_pinned { r.col as isize } else { r.col as isize + cols };
+        (row >= 1 && col >= 0 && (col as usize) < MAX_COLS).then(|| r.written(row as usize, col as usize))
+    };
+    map_refs(formula, &|r| moved(r).unwrap_or_else(|| "#REF!".into()), &|a, b| match (moved(a), moved(b)) {
+        (Some(x), Some(y)) => format!("{x}:{y}"),
+        _ => "#REF!".into(),
+    })
+}
+
+/// Every formula of the tab after a block moved: a reference to a cell
+/// of the block names where the cell went; a range follows only when
+/// the whole of it was inside.
+fn follow_block(tab: &mut Tab, from: (usize, usize), size: (usize, usize), to: (usize, usize)) {
+    // Grid rows: the first data row is row 2.
+    let inside = |r: &RefAt| r.row >= from.0 + 2 && r.row < from.0 + 2 + size.0 && r.col >= from.1 && r.col < from.1 + size.1;
+    let gone = |r: &RefAt| r.written(r.row - from.0 + to.0, r.col - from.1 + to.1);
+    for row in tab.rows.iter_mut() {
+        for cell in row.iter_mut() {
+            if let serde_json::Value::String(s) = cell {
+                if let Some(body) = s.strip_prefix('=') {
+                    let next = map_refs(body, &|r| if inside(r) { gone(r) } else { r.written(r.row, r.col) }, &|a, b| {
+                        if inside(a) && inside(b) {
+                            format!("{}:{}", gone(a), gone(b))
+                        } else {
+                            format!("{}:{}", a.written(a.row, a.col), b.written(b.row, b.col))
+                        }
+                    });
+                    *s = format!("={next}");
+                }
+            }
+        }
+    }
+}
+
+/// A block's place checked before anything is written: it has cells, not
+/// too many, and ends inside the grid.
+fn block_fits(row: usize, col: usize, rows: usize, cols: usize) -> Result<(), String> {
+    if rows == 0 || cols == 0 {
+        return Err("o bloco não tem células".into());
+    }
+    if rows.saturating_mul(cols) > MAX_BLOCK {
+        return Err(format!("o bloco passa de {MAX_BLOCK} células"));
+    }
+    if row.saturating_add(rows) > MAX_ROWS || col.saturating_add(cols) > MAX_COLS {
+        return Err("o bloco sai da grade".into());
+    }
+    Ok(())
+}
+
+fn paste(sheet: &mut Sheet, tab: usize, at: (usize, usize), cells: &[Vec<String>], from: Option<[usize; 2]>, over: Option<[usize; 2]>) -> Result<(), String> {
+    if tab >= sheet.tabs.len() {
+        return Err("aba inexistente".into());
+    }
+    let (h, w) = (cells.len(), cells.iter().map(Vec::len).max().unwrap_or(0));
+    if h == 0 || w == 0 {
+        return Ok(());
+    }
+    block_fits(0, 0, h, w)?;
+    let (rows, cols) = over.map(|o| (o[0].max(h), o[1].max(w))).unwrap_or((h, w));
+    block_fits(at.0, at.1, rows, cols)?;
+    for i in 0..rows {
+        for j in 0..cols {
+            let (si, sj) = (i % h, j % w);
+            let typed = cells[si].get(sj).map(String::as_str).unwrap_or("");
+            let typed = match (from, typed.trim().strip_prefix('=')) {
+                (Some(f), Some(body)) => {
+                    let down = (at.0 + i) as isize - (f[0] + si) as isize;
+                    let right = (at.1 + j) as isize - (f[1] + sj) as isize;
+                    format!("={}", shift_refs(body, down, right))
+                }
+                _ => typed.to_string(),
+            };
+            set_cell(sheet, CellRef { tab, row: at.0 + i, col: at.1 + j }, &typed)?;
+        }
+    }
+    Ok(())
+}
+
+fn move_range(sheet: &mut Sheet, tab: usize, from: (usize, usize), size: (usize, usize), to: (usize, usize)) -> Result<(), String> {
+    block_fits(from.0, from.1, size.0, size.1)?;
+    block_fits(to.0, to.1, size.0, size.1)?;
+    let t = sheet.tabs.get_mut(tab).ok_or("aba inexistente")?;
+    if from == to {
+        return Ok(());
+    }
+    // Lifted whole before anything lands, so a block may move over itself.
+    let mut lifted = vec![vec![serde_json::Value::Null; size.1]; size.0];
+    for (i, line) in lifted.iter_mut().enumerate() {
+        for (j, slot) in line.iter_mut().enumerate() {
+            if let Some(cell) = t.rows.get_mut(from.0 + i).and_then(|r| r.get_mut(from.1 + j)) {
+                *slot = cell.take();
+            }
+        }
+    }
+    while t.rows.len() < to.0 + size.0 {
+        t.rows.push(vec![]);
+    }
+    while t.columns.len() < to.1 + size.1 {
+        t.columns.push(column_name(t.columns.len()));
+    }
+    for (i, line) in lifted.into_iter().enumerate() {
+        let row = &mut t.rows[to.0 + i];
+        while row.len() < to.1 + size.1 {
+            row.push(serde_json::Value::Null);
+        }
+        for (j, cell) in line.into_iter().enumerate() {
+            row[to.1 + j] = cell;
+        }
+    }
+    follow_block(t, from, size, to);
+    Ok(())
+}
+
 /// The sheet after the person's edit; a position that is not there is
 /// an error, and a sheet keeps its last tab.
 pub fn apply(sheet: &mut Sheet, op: Op) -> Result<(), String> {
@@ -1119,6 +1361,23 @@ pub fn apply(sheet: &mut Sheet, op: Op) -> Result<(), String> {
                 }
             }
         }
+        Op::Paste { tab, row, col, cells, from, over } => {
+            // On a copy, so a block refused half way leaves the sheet as it was.
+            let mut next = sheet.clone();
+            paste(&mut next, tab, (row, col), &cells, from, over)?;
+            *sheet = next;
+            Ok(())
+        }
+        Op::Clear { tab, row, col, rows, cols } => {
+            let t = tab_mut(sheet, tab)?;
+            for line in t.rows.iter_mut().skip(row).take(rows) {
+                for cell in line.iter_mut().skip(col).take(cols) {
+                    *cell = serde_json::Value::Null;
+                }
+            }
+            Ok(())
+        }
+        Op::MoveRange { tab, row, col, rows, cols, to_row, to_col } => move_range(sheet, tab, (row, col), (rows, cols), (to_row, to_col)),
         Op::SetWidth { tab, col, width } => {
             let t = tab_mut(sheet, tab)?;
             match width {
@@ -1420,5 +1679,143 @@ mod tests {
         apply(&mut s, Op::Cell { tab: 0, row: 0, col: 1, typed: "500".into() }).unwrap();
         assert_eq!(raw(&s, 0, 1), "500");
         assert!(apply(&mut s, Op::Cell { tab: 7, row: 0, col: 0, typed: "x".into() }).is_err());
+    }
+
+    // ---------- blocks: paste, clear, move (fase 5 da rodada de artefatos) ----------
+
+    fn block(rows: &[&[&str]]) -> Vec<Vec<String>> {
+        rows.iter().map(|r| r.iter().map(|c| c.to_string()).collect()).collect()
+    }
+
+    #[test]
+    fn a_pasted_block_is_written_at_once_and_reads_like_typing() {
+        let mut s = sample();
+        apply(&mut s, Op::Paste { tab: 0, row: 4, col: 0, cells: block(&[&["dez/26", "470", "1,5"], &["jan/27", "", "texto"]]), from: None, over: None }).unwrap();
+        assert_eq!(tab(&s).rows.len(), 6, "the rows grow to take the block");
+        assert_eq!(tab(&s).rows[4][1], serde_json::json!(470), "a number is a number");
+        assert_eq!(tab(&s).rows[4][2], serde_json::json!(1.5));
+        assert_eq!(tab(&s).rows[5][0], serde_json::json!("jan/27"));
+        assert!(tab(&s).rows[5][1].is_null(), "an empty cell of the block empties the cell");
+        // Past the last column, the tab gains columns.
+        apply(&mut s, Op::Paste { tab: 0, row: 0, col: 4, cells: block(&[&["a", "b"]]), from: None, over: None }).unwrap();
+        assert_eq!(tab(&s).columns.len(), 6);
+        assert_eq!(raw(&s, 0, 5), "b");
+        // A formula from outside is kept as it came.
+        apply(&mut s, Op::Paste { tab: 0, row: 0, col: 4, cells: block(&[&["=B2*2"]]), from: None, over: None }).unwrap();
+        assert_eq!(raw(&s, 0, 4), "=B2*2");
+    }
+
+    #[test]
+    fn a_formula_copied_inside_the_tab_points_as_far_as_it_did() {
+        let mut s = sample();
+        // D2 (=B2+C2), copied two rows down and one column right.
+        apply(&mut s, Op::Paste { tab: 0, row: 2, col: 4, cells: block(&[&["=B2+C2"]]), from: Some([0, 3]), over: None }).unwrap();
+        assert_eq!(raw(&s, 2, 4), "=C4+D4");
+        // A dollar pins the part it stands before.
+        apply(&mut s, Op::Paste { tab: 0, row: 1, col: 4, cells: block(&[&["=$B2+C$2+$B$2+SOMA(B2:C$3)"]]), from: Some([0, 3]), over: None }).unwrap();
+        assert_eq!(raw(&s, 1, 4), "=$B3+D$2+$B$2+SOMA(C3:D$3)");
+        // Text in quotes and function names are not references.
+        apply(&mut s, Op::Paste { tab: 0, row: 1, col: 3, cells: block(&[&["=SE(B2>1; \"B2\"; LOG10(B2))"]]), from: Some([0, 3]), over: None }).unwrap();
+        assert_eq!(raw(&s, 1, 3), "=SE(B3>1; \"B2\"; LOG10(B3))");
+        // A reference pushed off the grid says so, and the cell shows an error instead of a wrong number.
+        apply(&mut s, Op::Paste { tab: 0, row: 0, col: 0, cells: block(&[&["=B2+C2"]]), from: Some([0, 3]), over: None }).unwrap();
+        assert_eq!(raw(&s, 0, 0), "=#REF!+#REF!");
+        assert!(cell(&compute(&s, TODAY), 0, 0).error.is_some());
+    }
+
+    #[test]
+    fn a_block_repeats_over_a_larger_place_which_is_how_a_cell_is_filled_down() {
+        let mut s = sample();
+        // D2 dragged down to D4: each row gets the formula of its own row.
+        apply(&mut s, Op::Paste { tab: 0, row: 0, col: 3, cells: block(&[&["=B2+C2"]]), from: Some([0, 3]), over: Some([3, 1]) }).unwrap();
+        assert_eq!(raw(&s, 0, 3), "=B2+C2", "the source is left as it was");
+        assert_eq!(raw(&s, 1, 3), "=B3+C3");
+        assert_eq!(raw(&s, 2, 3), "=B4+C4");
+        // A value repeats; two rows repeat in turn.
+        apply(&mut s, Op::Paste { tab: 0, row: 0, col: 4, cells: block(&[&["x"], &["=B2"]]), from: Some([0, 4]), over: Some([4, 2]) }).unwrap();
+        assert_eq!(raw(&s, 2, 4), "x");
+        assert_eq!(raw(&s, 3, 4), "=B4");
+        assert_eq!(raw(&s, 1, 5), "=C2");
+        assert_eq!(raw(&s, 3, 5), "=C4");
+    }
+
+    #[test]
+    fn a_block_is_cleared_and_what_is_outside_it_stays() {
+        let mut s = sample();
+        apply(&mut s, Op::Clear { tab: 0, row: 1, col: 1, rows: 2, cols: 2 }).unwrap();
+        assert!(tab(&s).rows[1][1].is_null() && tab(&s).rows[2][2].is_null());
+        assert_eq!(raw(&s, 0, 1), "412");
+        assert_eq!(raw(&s, 1, 3), "=SOMA(B3:C3)");
+        // Past the edge is nothing to clear, and grows nothing.
+        apply(&mut s, Op::Clear { tab: 0, row: 3, col: 3, rows: 40, cols: 40 }).unwrap();
+        assert_eq!(tab(&s).rows.len(), 4);
+        assert_eq!(tab(&s).columns.len(), 4);
+        assert!(tab(&s).rows[3][3].is_null());
+    }
+
+    #[test]
+    fn a_moved_block_takes_along_whatever_pointed_at_it() {
+        let mut s = sample();
+        // B2:C3 (the numbers of set and out) goes to F2:G3.
+        apply(&mut s, Op::MoveRange { tab: 0, row: 0, col: 1, rows: 2, cols: 2, to_row: 0, to_col: 5 }).unwrap();
+        assert!(tab(&s).rows[0][1].is_null() && tab(&s).rows[1][2].is_null(), "the old place is empty");
+        assert_eq!(raw(&s, 0, 5), "412");
+        assert_eq!(raw(&s, 1, 6), "101");
+        assert_eq!(tab(&s).columns.len(), 7);
+        assert_eq!(raw(&s, 0, 3), "=F2+G2", "a formula outside follows the cells");
+        assert_eq!(raw(&s, 1, 3), "=SOMA(F3:G3)", "a range wholly inside the block follows it");
+        assert_eq!(raw(&s, 2, 1), "=F3*1.03");
+        assert_eq!(raw(&s, 3, 1), "=MÉDIA(B2:B4)", "a range that only crosses the block stays");
+        let c = compute(&s, TODAY);
+        assert_eq!(cell(&c, 0, 3).number, Some(508.0), "and the totals are what they were");
+        assert_eq!(cell(&c, 1, 3).number, Some(539.0));
+    }
+
+    #[test]
+    fn formulas_inside_a_moved_block_keep_pointing_at_the_same_cells() {
+        let mut s = sample();
+        // D2:D3 (the totals) one column right: they still add B and C.
+        apply(&mut s, Op::MoveRange { tab: 0, row: 0, col: 3, rows: 2, cols: 1, to_row: 0, to_col: 4 }).unwrap();
+        assert_eq!(raw(&s, 0, 4), "=B2+C2");
+        assert_eq!(raw(&s, 1, 4), "=SOMA(B3:C3)");
+        assert_eq!(raw(&s, 3, 3), "=SE(D4>E3; \"subiu\"; \"caiu\")", "D3 moved, D4 did not");
+        // A block moved over itself by one row: nothing is lost on the way.
+        let mut s = sample();
+        apply(&mut s, Op::MoveRange { tab: 0, row: 0, col: 0, rows: 2, cols: 1, to_row: 1, to_col: 0 }).unwrap();
+        assert!(tab(&s).rows[0][0].is_null());
+        assert_eq!(raw(&s, 1, 0), "set/26");
+        assert_eq!(raw(&s, 2, 0), "out/26");
+    }
+
+    #[test]
+    fn a_block_too_large_or_off_the_grid_is_refused_and_changes_nothing() {
+        let mut s = sample();
+        let before = s.clone();
+        let wide: Vec<Vec<String>> = vec![vec!["1".to_string(); 201]; 100];
+        assert!(apply(&mut s, Op::Paste { tab: 0, row: 0, col: 0, cells: wide, from: None, over: None }).is_err());
+        assert!(apply(&mut s, Op::Paste { tab: 0, row: 0, col: 0, cells: block(&[&["1"]]), from: None, over: Some([MAX_BLOCK + 1, 1]) }).is_err());
+        assert!(apply(&mut s, Op::Paste { tab: 0, row: MAX_ROWS, col: 0, cells: block(&[&["1"]]), from: None, over: None }).is_err());
+        assert!(apply(&mut s, Op::Paste { tab: 0, row: 0, col: MAX_COLS, cells: block(&[&["1"]]), from: None, over: None }).is_err());
+        assert!(apply(&mut s, Op::MoveRange { tab: 0, row: 0, col: 0, rows: 1, cols: 1, to_row: MAX_ROWS, to_col: 0 }).is_err());
+        assert!(apply(&mut s, Op::MoveRange { tab: 0, row: 0, col: 0, rows: 0, cols: 1, to_row: 1, to_col: 0 }).is_err());
+        assert!(apply(&mut s, Op::Paste { tab: 3, row: 0, col: 0, cells: block(&[&["1"]]), from: None, over: None }).is_err());
+        assert_eq!(s, before);
+    }
+
+    #[test]
+    fn a_pinned_reference_is_read_by_the_engine() {
+        let mut s = sample();
+        apply(&mut s, Op::Cell { tab: 0, row: 0, col: 3, typed: "=$B$2+$C2+B$2".into() }).unwrap();
+        assert_eq!(cell(&compute(&s, TODAY), 0, 3).number, Some(920.0));
+    }
+
+    #[test]
+    fn the_new_edits_travel_as_json_from_the_window() {
+        let op: Op = serde_json::from_str(r#"{"op":"paste","tab":0,"row":1,"col":2,"cells":[["a"]]}"#).unwrap();
+        assert_eq!(op, Op::Paste { tab: 0, row: 1, col: 2, cells: block(&[&["a"]]), from: None, over: None });
+        let op: Op = serde_json::from_str(r#"{"op":"move_range","tab":0,"row":1,"col":2,"rows":1,"cols":2,"to_row":3,"to_col":4}"#).unwrap();
+        assert_eq!(op, Op::MoveRange { tab: 0, row: 1, col: 2, rows: 1, cols: 2, to_row: 3, to_col: 4 });
+        let op: Op = serde_json::from_str(r#"{"op":"clear","tab":0,"row":1,"col":2,"rows":1,"cols":2}"#).unwrap();
+        assert_eq!(op, Op::Clear { tab: 0, row: 1, col: 2, rows: 1, cols: 2 });
     }
 }

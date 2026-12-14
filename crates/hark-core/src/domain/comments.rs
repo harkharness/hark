@@ -12,7 +12,19 @@ use serde::{Deserialize, Serialize};
 #[serde(tag = "kind", rename_all = "snake_case")]
 pub enum Anchor {
     Page,
-    Cell { tab: usize, row: usize, col: usize, #[serde(default, skip_serializing_if = "Option::is_none")] tab_name: Option<String> },
+    /// A cell of a sheet, or a block of them when `rows` and `cols` say
+    /// how far it goes from that cell.
+    Cell {
+        tab: usize,
+        row: usize,
+        col: usize,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        tab_name: Option<String>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        rows: Option<usize>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        cols: Option<usize>,
+    },
     Note { id: String },
     Panel { index: usize, #[serde(default, skip_serializing_if = "Option::is_none")] title: Option<String> },
     Slide { n: usize },
@@ -196,11 +208,18 @@ pub fn answered(thread: &mut Thread, session_id: Option<&str>, task: Option<&str
 pub fn anchor_label(anchor: &Anchor) -> String {
     match anchor {
         Anchor::Page => "a página inteira".into(),
-        Anchor::Cell { tab, row, col, tab_name } => {
-            let cell = format!("{}{}", crate::domain::sheet::column_name(*col), row + 2);
+        Anchor::Cell { tab, row, col, tab_name, rows, cols } => {
+            use crate::domain::sheet::column_name;
+            let (rows, cols) = (rows.unwrap_or(1).max(1), cols.unwrap_or(1).max(1));
+            let cell = format!("{}{}", column_name(*col), row + 2);
+            let what = if rows * cols > 1 {
+                format!("intervalo {cell}:{}{}", column_name(col + cols - 1), row + rows + 1)
+            } else {
+                format!("célula {cell}")
+            };
             match tab_name {
-                Some(n) => format!("célula {cell} da aba \"{n}\""),
-                None => format!("célula {cell} da aba {}", tab + 1),
+                Some(n) => format!("{what} da aba \"{n}\""),
+                None => format!("{what} da aba {}", tab + 1),
             }
         }
         Anchor::Note { id } => format!("nota {id}"),
@@ -287,7 +306,7 @@ mod tests {
         assert_eq!(comments_path("decisions/adr-004.md"), "decisions/adr-004.comments.json");
         assert_eq!(comments_path("deck.html"), "deck.comments.json");
         let mut th = parse("");
-        let c = add(&mut th, "  o total está errado  ", Anchor::Cell { tab: 0, row: 2, col: 3, tab_name: Some("Mensal".into()) }, NOW).unwrap();
+        let c = add(&mut th, "  o total está errado  ", Anchor::Cell { tab: 0, row: 2, col: 3, tab_name: Some("Mensal".into()), rows: None, cols: None }, NOW).unwrap();
         assert_eq!(c.id, "c1");
         assert_eq!(c.text, "o total está errado");
         add(&mut th, "segunda", Anchor::Page, NOW).unwrap();
@@ -314,7 +333,7 @@ mod tests {
     #[test]
     fn a_request_names_the_page_the_anchor_and_the_words_without_the_mention() {
         let mut th = Thread::default();
-        let c = add(&mut th, "@hark some com a linha do legado, ela já migrou", Anchor::Cell { tab: 0, row: 5, col: 0, tab_name: Some("Custo".into()) }, NOW).unwrap();
+        let c = add(&mut th, "@hark some com a linha do legado, ela já migrou", Anchor::Cell { tab: 0, row: 5, col: 0, tab_name: Some("Custo".into()), rows: None, cols: None }, NOW).unwrap();
         let text = request_text("hark://artifacts/tulipa/custos", "Custos", &c);
         assert!(text.starts_with("Na página hark://artifacts/tulipa/custos (\"Custos\"), em célula A7 da aba \"Custo\": some com a linha do legado, ela já migrou"), "{text}");
         assert!(!text.contains("@hark"));
@@ -324,6 +343,15 @@ mod tests {
         assert_eq!(anchor_label(&Anchor::Slide { n: 2 }), "slide 3");
         assert_eq!(anchor_label(&Anchor::Quote { text: "  um   trecho\ncitado ".into() }), "o trecho «um trecho citado»");
         assert_eq!(anchor_label(&Anchor::Page), "a página inteira");
+        // A block of cells is named by its two corners; one cell stays a cell.
+        assert_eq!(
+            anchor_label(&Anchor::Cell { tab: 0, row: 1, col: 1, tab_name: Some("Mensal".into()), rows: Some(2), cols: Some(3) }),
+            "intervalo B3:D4 da aba \"Mensal\""
+        );
+        assert_eq!(anchor_label(&Anchor::Cell { tab: 1, row: 0, col: 0, tab_name: None, rows: Some(1), cols: Some(1) }), "célula A2 da aba 2");
+        let old: Anchor = serde_json::from_str(r#"{"kind":"cell","tab":0,"row":2,"col":3}"#).unwrap();
+        assert_eq!(old, Anchor::Cell { tab: 0, row: 2, col: 3, tab_name: None, rows: None, cols: None }, "a comment written before blocks still reads");
+        assert!(!serde_json::to_string(&old).unwrap().contains("rows"), "and one cell is written as before");
         // A mark over the page (14.3b): the shape, the slide, the words under it.
         assert_eq!(
             anchor_label(&Anchor::Region { x: 120.4, y: 80.0, w: 300.0, h: 48.0, slide: Some(1), board: None, points: None, over: Some("  Billing v2 ".into()) }),
