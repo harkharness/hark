@@ -63,5 +63,6 @@ pub mod verdict;
 pub mod vocab;
 pub mod whiteboard;
 pub mod browser_marks;
+pub mod browser_shot;
 pub mod comments;
 pub mod voice_intent;
