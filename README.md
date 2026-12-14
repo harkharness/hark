@@ -155,8 +155,10 @@ own script. `/design`, `/slides`, `/doc`, `/sheet` and `/motion` come with
 Hark, at the top of the `/` palette in any chat. What the request leaves
 open is asked as a small form, a tab opens beside the chat, and the agent
 writes the plan first and then one part per write, so the page grows in
-front of you. The reply ends with its next steps as buttons. Your own
-recipes are markdown files in `~/.hark/recipes/`, one per command.
+front of you. With Claude Code the tab draws each write while it is still
+being written, as a preview that saves nothing and runs nothing. The reply
+ends with its next steps as buttons. Your own recipes are markdown files in
+`~/.hark/recipes/`, one per command.
 
 <img src="docs/img/sheet.png" width="820" alt="A spreadsheet page: a block of cells selected with its range and its sum in the bar, the cells the agent changed since the last accepted version marked in green, undo and accept, and the comments column beside it with one comment answered by hark">
 
