@@ -99,7 +99,12 @@ describe("the player a motion's frame runs", () => {
     const m = e.data as Said | null;
     if (m && m.hark === "motion" && typeof m.total === "number") heard.push(m);
   };
-  const settle = () => new Promise((r) => setTimeout(r, 5));
+  // In turns of the loop and not in milliseconds: a word to the frame and its
+  // answer are two timers of jsdom, one after the other, and on a busy machine
+  // a wait counted on the clock can end between the two.
+  const settle = async () => {
+    for (let i = 0; i < 6; i++) await new Promise((r) => setTimeout(r, 0));
+  };
   const say = async (m: Record<string, unknown>) => {
     window.postMessage({ hark: "motion", ...m }, "*");
     await settle();
