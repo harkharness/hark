@@ -280,6 +280,17 @@ people is a JSON merge conflict like any other.
   section of another size) shows them all side by side, each under its
   name: one file, several screens. A click on a name opens that artboard
   alone, where it is edited and marked, with arrows to the next one.
+- **A motion plays like a video.** One html page of scenes on the same
+  1280×720 stage: each `<section data-scene="Name" data-duration="5">`
+  shows for its seconds, and what moves inside it is the page's own css
+  animation. The player is Hark's: play and pause (Space), back to the
+  start, repeat, the time (`0:11 / 0:30`), "Scene 3 of 6", a bar to drag
+  and a strip with every scene, its name and its seconds; a click on a
+  scene goes to its start. The page's own scripts never run in a motion,
+  so a scene moves with css only. "Download html" (and "html" in the
+  share menu) writes one file to `~/.hark/exports` that plays by itself
+  in any browser, in a loop, a click to hold. There is no MP4, no sound
+  and no timeline editor: a change to a scene is a request to the agent.
 - **The palette** floats under a deck, a design or an html document:
   select, the hand (designs only), the piece, pen, rectangle, text, the
   comments, and **Talk**. The piece points at an element of the page
@@ -308,7 +319,8 @@ people is a JSON merge conflict like any other.
 - **Links** (the panel beside the page) says what the page is, where it
   came from and what it ties to: the origin chat, child pages, citations.
 
-- **Six kinds.** A document (`.md`), a deck and a design (`.html`), and
+- **Seven kinds.** A document (`.md`), a deck, a design and a motion
+  (`.html`), and
   three the agent writes as json and Hark computes and draws: a **sheet**
   (`.sheet.json`), a **whiteboard** (`.board.json`) and a **dashboard**
   (`.dash.json`). The extension says what the page is; the home of a
@@ -396,6 +408,9 @@ people is a JSON merge conflict like any other.
   the words under it named ("the region at (99, 59), 537×147 px on
   slide 1, over «Billing v2»", or "…on the artboard «Checkout»").
   Open marks stay drawn over the page, numbered like their comments.
+  On a motion the anchor is the scene on screen ("scene 3 «The
+  product»"): stop where it bothers you and comment; the scene gets a
+  dot in the strip while the comment is open.
   The **piece** tool comments on an element instead of a place: the
   page shows what is under the pointer, a click picks it, and a second
   click on the same piece climbs to the one around it. The anchor is
@@ -417,7 +432,7 @@ people is a JSON merge conflict like any other.
 ### Recipes, and pages made in view
 
 A **recipe** is a command that carries its own script: `/design`,
-`/slides`, `/doc` and `/sheet` come with Hark, and they sit at the top of
+`/slides`, `/doc`, `/sheet` and `/motion` come with Hark, and they sit at the top of
 the `/` palette in any chat. Type `/design the onboarding of the first
 endpoint` and three things happen before the agent spends anything:
 

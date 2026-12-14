@@ -1,6 +1,6 @@
 ---
-title: Six kinds of page
-description: Documents, decks, designs, spreadsheets, whiteboards and dashboards, as plain files under ~/.hark/artifacts.
+title: Seven kinds of page
+description: Documents, decks, designs, motions, spreadsheets, whiteboards and dashboards, as plain files under ~/.hark/artifacts.
 sidebar:
   order: 1
 banner:
@@ -18,11 +18,12 @@ banner:
 | Document | `.md` | markdown, rendered as a reading column |
 | Deck | `.html` | a run of slides on a 1280×720 stage, with Hark's pager, filmstrip, arrow keys and present mode |
 | Design | `.html` | one or several artboards at their own size on a board walked like a map |
+| Motion | `.html` | scenes on a 1280×720 stage, each with its seconds, played by Hark like a video |
 | Spreadsheet | `.sheet.json` | tabs of cells with values and formulas, computed by Hark |
 | Whiteboard | `.board.json` | notes, groups, arrows and a timeline; the agent writes no coordinates |
 | Dashboard | `.dash.json` | panels over data on this machine: a csv, a sqlite file, a command |
 
-An html page says what it is with `<meta name="hark-kind" content="slides">`; without the tag a run of `class="slide"` sections reads as a deck. HTML renders in an isolated frame: a document with scripts off, a deck or a design with its own scripts on; either way the frame has no access to Hark.
+An html page says what it is with `<meta name="hark-kind" content="slides">`; without the tag a run of `class="slide"` sections reads as a deck. HTML renders in an isolated frame: a document with scripts off, a deck or a design with its own scripts on, a motion with only Hark's player; either way the frame has no access to Hark.
 
 ## The tree, the gallery, the page
 
@@ -35,6 +36,14 @@ An html page says what it is with `<meta name="hark-kind" content="slides">`; wi
 A drag moves the canvas (with the hand, or holding Space), a scroll moves it, and a pinch or ⌘ + scroll zooms at the pointer, from 5% to 400%. The corner has −, +, the zoom (a click fits everything on screen) and 1:1.
 
 A design may hold several screens in one file. Each marked section, `<section data-artboard="Name">`, is an artboard at the design's size, or at its own with `data-size="390x844"`. Hark lays them side by side, each under its name; a click on a name opens that artboard alone, where it is edited and marked, with arrows to the next. The file still opens in any browser and versions as text.
+
+## A motion, played like a video
+
+A motion is one html page of scenes: each `<section data-scene="Name" data-duration="5">` shows for its seconds on the 1280×720 stage, and what moves inside it is the page's own css animation. The page brings no player and its scripts never run; the clock is Hark's.
+
+Under the stage: play and pause (Space), back to the start, repeat, the time (`0:11 / 0:30`), "Scene 3 of 6" and a bar to drag. Under that, a strip with every scene, its name and its seconds; a click goes to the start of that scene, and a scene with an open comment has a dot.
+
+**Download html** writes one file to `~/.hark/exports` that plays by itself in any browser, in a loop, a click to hold. There is no MP4, no sound and no timeline editor: to change a scene, comment on it or ask the agent.
 
 ## How agents write pages
 

@@ -5,7 +5,7 @@ sidebar:
   order: 1
 banner:
   content: "<b>Hark está en desarrollo.</b> La mayor parte de las pruebas hasta ahora se hizo con el CLI de Claude Code en macOS. ¿Usas otro agente u otro sistema? <a href=\"/docs/es/build/testing-other-agents-and-oss/\">Ayúdanos a probarlo.</a>"
-source_hash: b6ff161edc8c
+source_hash: 9afbc3ece77d
 ---
 
 Hark es una app de escritorio para los CLI de agentes de código que ya pagas: Claude Code de forma nativa; Gemini CLI, Codex y cualquier agente [Agent Client Protocol](https://agentclientprotocol.com) a través de un solo plugin. Una ventana reúne todos los proyectos. Cada chat se abre junto a una terminal, los archivos del proyecto, un navegador y el panel de la sesión; los agentes producen documentos, hojas de cálculo, pizarras y dashboards que editas, comentas y devuelves; un tablero sigue todas las tareas, cada tarjeta una sesión; el costo de cada chat queda a la vista. Pregunta en voz alta y escucha la respuesta cuando quieras; escribe cuando no.
@@ -24,5 +24,5 @@ Hark nunca llama a la API de un modelo a tus espaldas. Maneja los CLI de agentes
 
 - [Instalar](/docs/es/use/start/install/) y [Primera ejecución](/docs/es/use/start/first-run/).
 - [La ventana, panel por panel](/docs/es/use/window/home-and-chat/).
-- [Artefactos: seis tipos de página](/docs/es/use/artifacts/kinds/).
+- [Artefactos: siete tipos de página](/docs/es/use/artifacts/kinds/).
 - ¿Algo se rompió? [Solución de problemas](/docs/es/use/reference/troubleshooting/).

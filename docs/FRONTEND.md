@@ -99,6 +99,15 @@ src/
                       and one's own undo (lib/sheetGrid.ts holds the
                       pure part; the edits themselves are ops of
                       domain::sheet, computed in Rust)
+    MotionView.tsx    plays a motion page: the stage, the bar (play,
+                      back to the start, repeat, the time, the seek) and
+                      the strip of scenes. The clock runs in the frame
+                      (MOTION_RUNTIME in lib/artifactView.ts) and the
+                      view only draws what the frame reports; it hears
+                      its own frame alone and reads the numbers as
+                      numbers. lib/motion.ts is the pure half: the
+                      scenes of a page, the timeline, the clock, and the
+                      exported file with its own small player
     PieceLayer.tsx    picks an element of an html page: asks the page's
                       frame what is under the pointer and where a
                       comment's piece is now (lib/piece.ts reads the
@@ -157,7 +166,8 @@ that made several of them look like design decisions when they were not.
    in an `<iframe sandbox>` that inherits this policy and adds no origin.
    Inheriting it means no inline script runs in a page's frame, Hark's
    included, so `script-src` names each of Hark's frame scripts (the
-   deck's pager, the in-place editor, the wheel, the piece picker) by
+   deck's pager, the in-place editor, the wheel, the piece picker, the
+   motion player) by
    the hash of its text. `lib/frameCsp.test.ts` fails when one of them
    changes and prints the list the policy needs. `tauri dev` loads the
    window from Vite with no policy at all: a frame script that works

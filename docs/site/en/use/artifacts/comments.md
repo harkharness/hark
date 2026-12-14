@@ -1,6 +1,6 @@
 ---
 title: Comments and @hark
-description: A comment beside the page, anchored to a cell, a note, a slide or a mark; @hark turns it into a request.
+description: A comment beside the page, anchored to a cell, a note, a slide, a scene or a mark; @hark turns it into a request.
 sidebar:
   order: 3
 banner:
@@ -8,6 +8,8 @@ banner:
 ---
 
 "Comment" opens a column beside the page. Whatever is selected is the anchor (a cell, a note, a panel, a passage you selected in a document or a deck; else the whole page), and the comment is kept beside the page in `<page>.comments.json`, never inside it.
+
+On a motion the anchor is the scene on screen, as in "scene 3 «The product»": stop where it bothers you and comment. The pen, the rectangle, the text and the piece are off on a motion.
 
 ## @hark
 

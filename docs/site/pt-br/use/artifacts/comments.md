@@ -1,14 +1,16 @@
 ---
 title: Comentários e @hark
-description: Um comentário ao lado da página, ancorado a uma célula, uma nota, um slide ou uma marcação; @hark o transforma em pedido.
+description: Um comentário ao lado da página, ancorado a uma célula, uma nota, um slide, uma cena ou uma marcação; @hark o transforma em pedido.
 sidebar:
   order: 3
 banner:
   content: "<b>O Hark está em desenvolvimento.</b> A maior parte dos testes até agora foi feita com o CLI do Claude Code no macOS. Usa outro agente ou sistema? <a href=\"/docs/pt-br/build/testing-other-agents-and-oss/\">Ajude a testar.</a>"
-source_hash: 65b128d09c80
+source_hash: e000abcd51d3
 ---
 
 "Comentar" abre uma coluna ao lado da página. O que estiver selecionado é a âncora (uma célula, uma nota, um painel, um trecho que você selecionou em um documento ou em uma apresentação; senão, a página inteira), e o comentário fica ao lado da página em `<page>.comments.json`, nunca dentro dela.
+
+Em um motion a âncora é a cena que está na tela, como em "cena 3 «O produto»": pare onde incomoda e comente. A caneta, o retângulo, o texto e a peça ficam desligados em um motion.
 
 ## @hark
 

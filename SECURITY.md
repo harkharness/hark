@@ -99,6 +99,16 @@ Also by design:
   Under the policy a page's inline scripts stay blocked even with
   scripts turned on. What keeps a page from the app is the sandbox, and
   that does not depend on the policy.
+- A motion page never runs its own scripts, on or off: its frame always
+  loads the copy with the page's scripts taken out and the policy that
+  runs only Hark's player. The player says two things to the window,
+  the time and whether it is playing; the window hears only its own
+  frame and takes the time only as a finite number. The scenes, their
+  names and their seconds are read by Hark from the file, never from
+  what the frame says, with a ceiling on how many and how long. A
+  scene's name in a comment's request is one line inside quotes it
+  cannot close. The exported file is the page plus a small player and
+  is written through the same guarded export as any other page.
 - A recipe's script is a prompt, added to your message where it meets
   the agent. Hark's own are in the source; yours are the files you put
   in `~/.hark/recipes/`. Hark never writes that folder and never loads a

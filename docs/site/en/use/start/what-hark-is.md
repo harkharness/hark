@@ -23,5 +23,5 @@ Hark never calls a model API behind your back. It drives the agent CLIs you alre
 
 - [Install](/docs/en/use/start/install/) and [First run](/docs/en/use/start/first-run/).
 - [The window, panel by panel](/docs/en/use/window/home-and-chat/).
-- [Artifacts: six kinds of page](/docs/en/use/artifacts/kinds/).
+- [Artifacts: seven kinds of page](/docs/en/use/artifacts/kinds/).
 - Something broke? [Troubleshooting](/docs/en/use/reference/troubleshooting/).

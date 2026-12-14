@@ -1,11 +1,11 @@
 ---
-title: Seis tipos de página
-description: Documentos, presentaciones, diseños, hojas de cálculo, pizarras y dashboards, como archivos planos bajo ~/.hark/artifacts.
+title: Siete tipos de página
+description: Documentos, presentaciones, diseños, motions, hojas de cálculo, pizarras y dashboards, como archivos planos bajo ~/.hark/artifacts.
 sidebar:
   order: 1
 banner:
   content: "<b>Hark está en desarrollo.</b> La mayor parte de las pruebas hasta ahora se hizo con el CLI de Claude Code en macOS. ¿Usas otro agente u otro sistema? <a href=\"/docs/es/build/testing-other-agents-and-oss/\">Ayúdanos a probarlo.</a>"
-source_hash: 7f597660f01c
+source_hash: 2f88e9acb836
 ---
 
 **Artefactos** es la documentación de esta máquina: páginas que tú y los agentes escriben, guardadas como un árbol, como una wiki las guarda, un *espacio* por proyecto más uno personal. Una página es un archivo bajo `~/.hark/artifacts/<space>/`; el árbol es un `index.json` a su lado, y un archivo dejado allí a mano se adopta en la raíz en la próxima lectura. Navegar aquí no cuesta tokens.
@@ -19,11 +19,12 @@ source_hash: 7f597660f01c
 | Documento | `.md` | markdown, mostrado como una columna de lectura |
 | Presentación | `.html` | una serie de diapositivas en un escenario de 1280×720, con el paginador, la tira de miniaturas, las flechas del teclado y el modo de presentación de Hark |
 | Diseño | `.html` | una o varias mesas de trabajo a su propio tamaño sobre un lienzo que se recorre como un mapa |
+| Motion | `.html` | escenas en un escenario de 1280×720, cada una con sus segundos, reproducidas por Hark como un video |
 | Hoja de cálculo | `.sheet.json` | pestañas de celdas con valores y fórmulas, calculadas por Hark |
 | Pizarra | `.board.json` | notas, grupos, flechas y una línea de tiempo; el agente no escribe coordenadas |
 | Dashboard | `.dash.json` | paneles sobre datos de esta máquina: un csv, un archivo sqlite, un comando |
 
-Una página html dice lo que es con `<meta name="hark-kind" content="slides">`; sin la etiqueta, una serie de secciones `class="slide"` se lee como presentación. El HTML se muestra en un marco aislado: un documento con los scripts apagados, una presentación o un diseño con sus propios scripts encendidos; en ambos casos el marco no tiene acceso a Hark.
+Una página html dice lo que es con `<meta name="hark-kind" content="slides">`; sin la etiqueta, una serie de secciones `class="slide"` se lee como presentación. El HTML se muestra en un marco aislado: un documento con los scripts apagados, una presentación o un diseño con sus propios scripts encendidos, un motion solo con el reproductor de Hark; en ambos casos el marco no tiene acceso a Hark.
 
 ## El árbol, la galería, la página
 
@@ -36,6 +37,14 @@ Una página html dice lo que es con `<meta name="hark-kind" content="slides">`; 
 Arrastrar mueve el lienzo (con la mano, o manteniendo Espacio), el desplazamiento lo mueve, y el pellizco o ⌘ + desplazamiento hace zoom donde está el puntero, del 5% al 400%. La esquina tiene −, +, el zoom (un clic encaja todo en pantalla) y 1:1.
 
 Un diseño puede tener varias pantallas en un solo archivo. Cada sección marcada, `<section data-artboard="Nombre">`, es una mesa de trabajo al tamaño del diseño, o al suyo propio con `data-size="390x844"`. Hark las pone una al lado de la otra, cada una bajo su nombre; un clic en el nombre abre esa mesa sola, donde se edita y se marca, con flechas a la siguiente. El archivo sigue abriéndose en cualquier navegador y versionándose como texto.
+
+## Un motion, reproducido como un video
+
+Un motion es una página html de escenas: cada `<section data-scene="Nombre" data-duration="5">` se muestra durante sus segundos en el escenario de 1280×720, y lo que se mueve dentro de ella es la animación css de la propia página. La página no trae reproductor y sus scripts nunca se ejecutan; el reloj es de Hark.
+
+Bajo el escenario: reproducir y pausar (Espacio), volver al inicio, repetir, el tiempo (`0:11 / 0:30`), "Escena 3 de 6" y una barra para arrastrar. Debajo, una tira con todas las escenas, el nombre y los segundos de cada una; un clic va al comienzo de esa escena, y una escena con un comentario abierto lleva un punto.
+
+**Descargar html** escribe un archivo en `~/.hark/exports` que se reproduce solo en cualquier navegador, en bucle, con un clic para detenerlo. No hay MP4, sonido ni editor de línea de tiempo: para cambiar una escena, coméntala o pídeselo al agente.
 
 ## Cómo los agentes escriben páginas
 

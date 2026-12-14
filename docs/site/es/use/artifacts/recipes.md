@@ -5,10 +5,10 @@ sidebar:
   order: 4
 banner:
   content: "<b>Hark está en desarrollo.</b> La mayor parte de las pruebas hasta ahora se hizo con el CLI de Claude Code en macOS. ¿Usas otro agente u otro sistema? <a href=\"/docs/es/build/testing-other-agents-and-oss/\">Ayúdanos a probarlo.</a>"
-source_hash: 209c3b8b83fc
+source_hash: 0586030fa05c
 ---
 
-Una **receta** es un comando que lleva su propio guion. `/design`, `/slides`, `/doc` y `/sheet` vienen con Hark y están al principio de la paleta de `/` en cualquier chat. Una receta hace una página, y tú ves cómo se hace.
+Una **receta** es un comando que lleva su propio guion. `/design`, `/slides`, `/doc`, `/sheet` y `/motion` vienen con Hark y están al principio de la paleta de `/` en cualquier chat. Una receta hace una página, y tú ves cómo se hace.
 
 ## Qué pasa cuando llamas una
 

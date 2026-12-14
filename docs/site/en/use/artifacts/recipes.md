@@ -7,7 +7,7 @@ banner:
   content: "<b>Hark is in development.</b> Most testing so far was done with the Claude Code CLI on macOS. Running another agent or system? <a href=\"/docs/en/build/testing-other-agents-and-oss/\">Help us test it.</a>"
 ---
 
-A **recipe** is a command that carries its own script. `/design`, `/slides`, `/doc` and `/sheet` come with Hark and sit at the top of the `/` palette in any chat. A recipe makes one page, and you watch it being made.
+A **recipe** is a command that carries its own script. `/design`, `/slides`, `/doc`, `/sheet` and `/motion` come with Hark and sit at the top of the `/` palette in any chat. A recipe makes one page, and you watch it being made.
 
 ## What happens when you call one
 
