@@ -8,6 +8,7 @@
 pub mod backend;
 pub mod bridge;
 pub mod cli;
+pub mod drafts;
 pub mod eco;
 pub mod health;
 pub mod history;
@@ -39,6 +40,8 @@ pub fn capabilities() -> hark_agent::Capabilities {
         directive_effort: true,
         // A title appended to the session's jsonl in the CLI's own shape.
         title_write: true,
+        // --include-partial-messages streams a Write's input as it is written.
+        write_preview: true,
     }
 }
 
@@ -55,5 +58,7 @@ mod capability_sheet {
         // A name set in Hark lands in the CLI's own log, so `claude --resume`
         // and every other reader of it see the same name.
         assert!(caps.title_write);
+        // A page shows while it is written: the stream carries the file.
+        assert!(caps.write_preview);
     }
 }

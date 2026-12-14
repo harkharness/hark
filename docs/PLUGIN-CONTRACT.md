@@ -20,7 +20,7 @@ Types every plugin speaks:
 
 | Type | Role |
 |---|---|
-| `AgentEvent` | The event stream: `ToolUse`, `AssistantText`, `ToolResult`, `Result(TurnResult)`, `PermissionRequest`, `SessionStarted`, `RateLimit`, `Spend(TurnSpend)` (the running turn's calls, tokens and estimated dollars, sent when they move — optional; the shell holds the per-turn ceiling from it), `Status(AgentPhase)` (what the turn is doing, stated as fact: `Requesting`, `Thinking`, `Writing`, and `Calling` while a tool call's input is still arriving — optional; the window's status line and the presence over a page read it), `Ignored` |
+| `AgentEvent` | The event stream: `ToolUse`, `AssistantText`, `ToolResult`, `Result(TurnResult)`, `PermissionRequest`, `SessionStarted`, `RateLimit`, `Spend(TurnSpend)` (the running turn's calls, tokens and estimated dollars, sent when they move — optional; the shell holds the per-turn ceiling from it), `Status(AgentPhase)` (what the turn is doing, stated as fact: `Requesting`, `Thinking`, `Writing`, and `Calling` while a tool call's input is still arriving — optional; the window's status line and the presence over a page read it), `FileDraft { path, text, done }` (a file while it is written, read off the stream before the tool call is whole: its path and ALL of its text so far, said a few times a second and once more with `done` when the text is whole — optional, needs `write_preview`; the shell shows it only when the file is a markdown or html page, and never acts on it), `Ignored` |
 | `TurnResult` | End of turn: `is_error`, `raw`, `reply` (raw JSON when a schema constrained the answer), `cost_usd: Option`, per-model `usage` (what the turn spent, every call added up), `context: Option<ContextReading>` (the last main-thread call's prompt: the context in use) |
 | `ModelUsage` / `TokenUsage` | The ledger's raw material; USD optional, tokens not |
 | `SessionEvent` | Neutral history facts (`UserPrompt`, `AssistantUsage`, `CompactBoundary`, `Title` from the user, `GeneratedTitle` from a model) the indexer consumes |
@@ -53,6 +53,18 @@ Types every plugin speaks:
   the CLI's own namer write, so `claude --resume` lists Hark's name.
   ACP agents: a title line in Hark's record. Without it a rename lives
   in Hark's index only.
+- `write_preview` — the backend streams a tool call's input while the
+  model writes it, so a page shows as it grows (`AgentEvent::FileDraft`).
+  Claude: `--include-partial-messages` brings a `Write`'s input as
+  `input_json_delta` pieces; `drafts.rs` follows the open calls and
+  `hark_core::domain::write_draft` undoes the json as it comes, never
+  half an escape. Only tools that carry the whole file count: an `Edit`
+  sends a piece to find and a piece to put in its place, and half of
+  that is not half of the file. The pace is the plugin's (at most every
+  150 ms or 2 kB, slower for a large file, once more when the block
+  closes). ACP agents: no; a tool call arrives whole, and the page shows
+  when its write lands, as it always did. Nothing is hidden for the
+  lack of it: there is no control to disable.
 
 ### Unsupported is shown, never hidden
 
@@ -103,6 +115,8 @@ Everything that knows the backend. For Claude Code that is:
 
 - `stream.rs` — stream-json → `AgentEvent`, plus the writers
   (`user_message` with image blocks, `permission_response`)
+- `drafts.rs` — the file a `Write` call carries, read off the partial
+  stream while it is written (`FileDraft`), paced
 - `worker.rs` — persistent + one-shot processes, CLI flags, `--resume`
 - `history.rs` + `log.rs` — `~/.claude/projects/**.jsonl` → `SessionEvent`
 - `live.rs` — `claude agents --json`

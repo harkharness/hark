@@ -84,6 +84,10 @@ pub struct Meter {
     calls: Vec<Call>,
     /// The spend last reported by `read`, so it reports only movement.
     reported_spend: Option<hark_agent::TurnSpend>,
+    /// The files being written, read off the same lines.
+    drafts: crate::drafts::DraftWatch,
+    /// When the first line came: the clock the drafts are paced by.
+    started: Option<std::time::Instant>,
 }
 
 /// Room for the calls a turn makes that never surface as an `assistant`
@@ -109,6 +113,10 @@ impl Meter {
             hark_agent::AgentEvent::Result(r) => vec![hark_agent::AgentEvent::Result(self.settle(r))],
             other => vec![other],
         };
+        let at_ms = self.started.get_or_insert_with(std::time::Instant::now).elapsed().as_millis() as u64;
+        if let Some(draft) = self.drafts.observe(&v, at_ms) {
+            events.push(draft);
+        }
         let spend = self.turn_spend();
         if self.reported_spend.as_ref() != Some(&spend) && spend.calls > 0 {
             events.push(hark_agent::AgentEvent::Spend(spend.clone()));
@@ -647,6 +655,43 @@ mod tests {
         let events = meter.read(&message_delta(900).to_string());
         assert_eq!(spends(events.clone()), 1);
         assert!(events.iter().any(|e| matches!(e, hark_agent::AgentEvent::Spend(s) if s.usage.output == 900)));
+    }
+
+    #[test]
+    fn reading_lines_says_the_file_a_write_carries_while_it_is_written() {
+        // The stream of a Write as partial messages bring it: the call
+        // opens, its input comes in pieces, the block closes. The whole
+        // assistant line only comes after.
+        let mut meter = Meter::default();
+        let line = |event: Value| json!({"type": "stream_event", "parent_tool_use_id": null, "event": event}).to_string();
+        let drafts = |events: Vec<hark_agent::AgentEvent>| -> Vec<(String, String, bool)> {
+            events
+                .into_iter()
+                .filter_map(|e| match e {
+                    hark_agent::AgentEvent::FileDraft { path, text, done } => Some((path, text, done)),
+                    _ => None,
+                })
+                .collect()
+        };
+        let open = meter.read(&line(json!({"type": "content_block_start", "index": 1,
+            "content_block": {"type": "tool_use", "id": "toolu_1", "name": "Write", "input": {}}})));
+        assert!(drafts(open).is_empty());
+        let piece = |json: &str| line(json!({"type": "content_block_delta", "index": 1,
+            "delta": {"type": "input_json_delta", "partial_json": json}}));
+        // The phase still comes, as it did; no file has a name yet.
+        let first = meter.read(&piece(r#"{"file_path":"/pages/guia"#));
+        assert!(first.iter().any(|e| matches!(e, hark_agent::AgentEvent::Status(hark_agent::AgentPhase::Calling))));
+        assert!(drafts(first).is_empty());
+        assert_eq!(
+            drafts(meter.read(&piece(r#".md","content":"Ol"#))),
+            vec![("/pages/guia.md".to_string(), "Ol".to_string(), false)]
+        );
+        // The close says it whole, whatever the pace.
+        meter.read(&piece(r#"á"}"#));
+        assert_eq!(
+            drafts(meter.read(&line(json!({"type": "content_block_stop", "index": 1})))),
+            vec![("/pages/guia.md".to_string(), "Olá".to_string(), true)]
+        );
     }
 
     #[test]

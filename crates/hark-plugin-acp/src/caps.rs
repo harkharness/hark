@@ -82,6 +82,9 @@ pub fn negotiate(result: &serde_json::Value, memory_file: Option<String>) -> Neg
         fork: agent_caps.and_then(|c| c.pointer("/sessionCapabilities/fork")).is_some(),
         // The history is Hark's own record (F9.4): a title goes in there.
         title_write: true,
+        // ACP brings a tool call when it is whole (or as the agent's own
+        // diff of it): no file to show while it is written.
+        write_preview: false,
         // Directives cross only through what the agent OFFERS in its
         // session/new answer (modes, config options) — unknown until then,
         // so the sheet says no until `directives::Offer` says otherwise.

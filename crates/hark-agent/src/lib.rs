@@ -196,6 +196,16 @@ pub enum AgentEvent {
     /// and a window with nothing on screen reads as a window that broke.
     /// A backend that cannot report this simply never sends it.
     Status(AgentPhase),
+    /// A file the agent is writing, read off the stream before the tool
+    /// call that writes it is whole: its path and its text SO FAR (all of
+    /// it each time, not the piece that came). `done` says the text is
+    /// whole; the write itself still has to be allowed and run, and
+    /// arrives as the usual `ToolUse` and `ToolResult`. Requires the
+    /// `write_preview` capability; a backend sends it at a calm pace (a
+    /// few times a second), never once per token. It is something to
+    /// show, never something to act on: nothing may be written, opened
+    /// or run because of it.
+    FileDraft { path: String, text: String, done: bool },
     /// Anything Hark doesn't react to (kept so streams stay auditable).
     Ignored,
 }
@@ -327,6 +337,11 @@ pub struct Capabilities {
     /// it a rename lives in Hark's index only.
     #[serde(default)]
     pub title_write: bool,
+    /// The backend streams a tool call's input while it is written, so a
+    /// file can be shown as it grows (`AgentEvent::FileDraft`). Without it
+    /// a page shows up when its write has run, as it always did.
+    #[serde(default)]
+    pub write_preview: bool,
 }
 
 #[cfg(test)]
