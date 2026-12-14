@@ -17,12 +17,12 @@
 
 Hark is a desktop app for the coding-agent CLIs you already pay for — Claude
 Code natively; Gemini CLI, Codex and any Agent Client Protocol agent through
-one plugin. One window holds every project. Each chat opens next to a
-terminal, the project's files, a browser and the session panel; the agents
-produce documents, spreadsheets, whiteboards and dashboards you edit, comment
-on and send back; a board tracks every task, each card a session; the cost of
-every chat stays in view. Ask out loud and hear the answer when you want to,
-type when you don't.
+one plugin. One window holds every project. Each chat keeps a side panel in
+tabs: a terminal, the project's files, a browser and the pages the agents
+write. Those pages are documents, decks, designs, spreadsheets, whiteboards
+and dashboards you edit, comment on and send back; a board tracks every task,
+each card a session; the cost of every chat stays in view. Ask out loud and
+hear the answer when you want to, type when you don't.
 
 Hark never calls a model API behind your back. It drives the agent CLIs you
 already have installed and authenticated — Claude Code natively, and Gemini CLI,
@@ -101,21 +101,29 @@ file it maintains itself, and it speaks its answers. Cheap questions never
 reach it: they are answered from the local index for zero tokens, or by a
 bare one-shot ask that costs cents.
 
-<img src="docs/img/task.png" width="820" alt="A chat with its rail: the transcript with a permission card, the session bar (environment, context, connectors, outputs, changes with the diff, background tasks) and a spreadsheet page open beside it">
+<img src="docs/img/task.png" width="820" alt="A chat with its side panel split in two: the transcript with a permission card, a design page in a tab with its three artboards side by side and the palette under them, and the project's files in the lower half">
 
 **Chats that read like Claude Code.** Full session history in the sidebar,
 markdown transcripts with folded tool calls and grouped command bursts,
 deliverable file cards, a CSV-as-table viewer. Every privileged tool call
 renders as an inline permission card you can answer by click, keyboard or
-voice. Beside the chat, a rail of panels that belong to that chat and stack:
-a real PTY terminal, the files window with its editor, a browser in a
-webview of its own, and the **session bar** — environment, context, the
-MCP connectors the session opened, what it wrote, the git changes (the diff
-of every file changed since the last commit, and "commit the changes" that
-hands the ask to the chat), the commands it left running in the background,
-and what it cost. A page the agent wrote opens beside the chat too, as its
-own panel, never instead of the chat. Come back to a chat and its shell, its
-open file and its page are still there.
+voice. Between the conversation and its panel sits the **session bar** —
+environment, context, the MCP connectors the session opened, what it wrote,
+the git changes (the diff of every file changed since the last commit, and
+"commit the changes" that hands the ask to the chat), the commands it left
+running in the background, and what it cost.
+
+**One side panel per chat, in tabs.** A real PTY terminal, the files window
+with its editor, a browser in a webview of its own, and every page the
+agent wrote: each opens as a tab beside the chat, never instead of it. With
+nothing open the panel is a launcher that lists what can open there. It
+splits in two, one half above the other, to keep the files over a terminal
+or a page over the browser. The tabs belong to the chat: come back to it and
+its pages and its open file are still there. In the browser, **Mark** turns
+clicks into numbered marks on the page's elements, and *Add to the chat*
+puts them in the chat's field as text (the address, each element's name, its
+words and the start of its html), with a picture of the page on macOS. You
+write the request under it; nothing is sent by itself.
 
 **Two keys, zero tokens.** `Cmd+P` opens the files window with its filter
 ready; `Cmd+K` opens *Procurar*, one palette over everything the window
@@ -130,24 +138,38 @@ a personal one. Six kinds: a document (markdown), a deck and a design (one
 HTML file, rendered in an isolated frame with Hark's own pager or canvas),
 and three the agent writes as JSON and Hark computes — a **spreadsheet**
 with formulas, a **whiteboard** of notes, groups, arrows and a timeline,
-and a **dashboard** over data that lives on this machine. The gallery
+and a **dashboard** over data that lives on this machine. A design is
+walked like a map, and one file can hold several screens: its artboards sit
+side by side on the canvas, each under its name. The gallery
 shows each page as a thumbnail drawn from its file. The agent writes a page
 through a skill Hark installs, the tree adopts it and remembers which chat
 it was born in, and "take to…" on a page carries it into any chat — Hark,
 the one it was born in, a recent one or a new one. Plain files under
 `~/.hark/artifacts`; nothing costs tokens to browse.
 
-<img src="docs/img/sheet.png" width="820" alt="A spreadsheet page: the cells the agent changed since the last accepted version marked in green, undo and accept, and the comments column beside it with one comment answered by hark">
+**Recipes: a page made in view.** A recipe is a command that carries its
+own script. `/design`, `/slides`, `/doc` and `/sheet` come with Hark, at the
+top of the `/` palette in any chat. What the request leaves open is asked as
+a small form, a tab opens beside the chat, and the agent writes the plan
+first and then one part per write, so the page grows in front of you. The
+reply ends with its next steps as buttons. Your own recipes are markdown
+files in `~/.hark/recipes/`, one per command.
+
+<img src="docs/img/sheet.png" width="820" alt="A spreadsheet page: a block of cells selected with its range and its sum in the bar, the cells the agent changed since the last accepted version marked in green, undo and accept, and the comments column beside it with one comment answered by hark">
 
 **Edited by hand, reviewed by comment.** Every page is yours to edit in
-place: cells, formulas, rows and columns of a sheet; notes, arrows and
-milestones of a board; the queries of a dashboard; the words of a deck or
-a design, double-clicked in the frame. What the agent changed since you
-last accepted is marked, with undo and accept; every edit of yours is a
-version the page keeps. A comment sits beside the page, anchored to a cell,
-a note, a slide or a mark you drew over it; write `@hark` in it and the
-comment becomes a request to the chat the page was born in, answered when
-that chat writes the page again.
+place. A sheet is edited the way a sheet is: blocks of cells, the arrows,
+Tab and Enter, copy and paste that trade with any other sheet, a corner
+that fills, undo and redo. Notes, arrows and milestones of a board; the
+queries of a dashboard; the words of a deck or a design, double-clicked in
+the frame; a deck's slides added, duplicated, moved and removed from its
+thumbnails. What the agent changed since you last accepted is marked, with
+undo and accept; every edit of yours is a version the page keeps. A comment
+sits beside the page, anchored to a cell or a block of them, a note, a
+slide, a piece of the page (the button, the card, the heading) or a mark
+you drew over it; write `@hark` in it and the comment becomes a request to
+the chat the page was born in, answered when that chat writes the page
+again.
 
 <img src="docs/img/board.png" width="820" alt="A kanban board where every card is a live agent session">
 
