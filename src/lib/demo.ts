@@ -883,6 +883,19 @@ export function seedDemo(): void {
     if (s === "task") localStorage.setItem("hark.panel.v1", JSON.stringify({ "Billing endpoint v2": { tabs: [{ kind: "files" }], active: "files", shown: true } }));
     // Or with a page: a design in a tab, the chat that asks for changes beside it.
     if (s === "page") localStorage.setItem("hark.panel.v1", JSON.stringify({ "Billing endpoint v2": { tabs: [{ kind: "page", space: "webhook-api", page: "keys-screens" }, { kind: "files" }], active: "page:webhook-api/keys-screens", shown: true } }));
+    // Or split in two: the design above, the files below (lib/panelTabs).
+    if (s === "split")
+      localStorage.setItem(
+        "hark.panel.v1",
+        JSON.stringify({
+          "Billing endpoint v2": {
+            tabs: [{ kind: "page", space: "webhook-api", page: "keys-screens" }, { kind: "files" }, { kind: "browser" }],
+            active: "page:webhook-api/keys-screens",
+            shown: true,
+            split: { tabs: ["files"], active: "files", ratio: 0.58 },
+          },
+        }),
+      );
     localStorage.setItem("hark.artifacts.open", JSON.stringify(["decisions", "runbooks"]));
   } catch {
     /* no storage */
@@ -906,6 +919,7 @@ export async function startDemo(): Promise<void> {
       break;
     case "task":
     case "page":
+    case "split":
       demoEmit("hark", { kind: "focus_task", title: "Billing endpoint v2", session_id: "s-billing", project: P["webhook-api"] });
       await sleep(900);
       // The chat's own ledger: what this session has cost so far.

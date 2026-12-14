@@ -52,7 +52,7 @@ import { chatFolder, draftThread, harkOwnedSession, inicioThread, newConversatio
 import TerminalPane, { TerminalResume } from "./components/TerminalPane";
 import { disposeShell } from "./components/ShellTerminal";
 import PanelStrip, { PanelLauncher, type LaunchItem, type StripTab } from "./components/PanelStrip";
-import { BOARD, BROWSER, EMPTY as NO_PANEL, FILES, activate, closeTab, fromOldRail, fromStored, landed, makingTab, moveTab, openTab, pageTab, retarget, shellTab, togglePanel, toStored, type Panel as SidePanel, type PanelTab } from "./lib/panelTabs";
+import { BOARD, BROWSER, EMPTY as NO_PANEL, FILES, activate, closeTab, fromOldRail, fromStored, joinTab, landed, makingTab, moveTab, openTab, pageTab, retarget, setRatio, shellTab, splitTab, togglePanel, toggleSplit, toStored, type Panel as SidePanel, type PanelTab } from "./lib/panelTabs";
 import { recipeCall, unanswered, withAnswers, type Recipe } from "./lib/recipes";
 import { optionWords, replyOptions } from "./lib/options";
 import { presence, type Presence } from "./lib/presence";
@@ -461,6 +461,11 @@ export default function App({
   const panel = panelByThread[threadKey] ?? NO_PANEL;
   const setPanel = (change: (p: SidePanel) => SidePanel) =>
     setPanelByThread((m) => ({ ...m, [threadKey]: change(m[threadKey] ?? NO_PANEL) }));
+  /** The divider of a split panel while it is dragged: the share of the
+   *  height the upper half has under the pointer. Written to the chat's
+   *  panel on release, so a drag is one change and not a hundred. */
+  const [splitDrag, setSplitDrag] = useState<number | null>(null);
+  const sideBodyRef = useRef<HTMLDivElement>(null);
   /** Pages the agent wrote in the turn that is running, by chat: those
    *  are the ones that say what it is doing (lib/presence). */
   const [madeNow, setMadeNow] = useState<Record<string, string[]>>({});
@@ -4095,6 +4100,40 @@ export default function App({
     ...(isMain ? [] : [{ id: "board", label: t("panel_board"), state: railHas("board") ? t("panel_open") : undefined }]),
   ];
   const activeTab = panel.tabs.find((x) => x.id === panel.active) ?? null;
+  /** The tab the lower half shows, when the panel is split in two. */
+  const lowerTab = panel.split ? (panel.tabs.find((x) => x.id === panel.split?.active) ?? null) : null;
+  /** A slot's place: the upper half, the lower one, or kept but unseen. */
+  const slotOf = (is: (x: PanelTab) => boolean): { className: string; style?: React.CSSProperties } =>
+    activeTab && is(activeTab) ? { className: "sidepanel-slot" } : lowerTab && is(lowerTab) ? { className: "sidepanel-slot low" } : { className: "sidepanel-slot", style: { display: "none" } };
+  const upShell = activeTab?.kind === "terminal" ? activeTab.shell : null;
+  const lowShell = lowerTab?.kind === "terminal" ? lowerTab.shell : null;
+  const browserOnScreen = activeTab?.kind === "browser" || lowerTab?.kind === "browser";
+  const splitRatio = splitDrag ?? panel.split?.ratio ?? 0.5;
+  /** The divider follows the pointer; the halves keep the size on release. */
+  const dragDivider = (e: React.PointerEvent<HTMLDivElement>) => {
+    const body = sideBodyRef.current?.getBoundingClientRect();
+    if (!body || body.height <= 0) return;
+    e.preventDefault();
+    const bar = e.currentTarget;
+    bar.setPointerCapture?.(e.pointerId);
+    const at = (y: number) => Math.min(0.8, Math.max(0.2, (y - body.top) / body.height));
+    let now = at(e.clientY);
+    setSplitDrag(now);
+    const onMove = (ev: PointerEvent) => {
+      now = at(ev.clientY);
+      setSplitDrag(now);
+    };
+    const onUp = () => {
+      bar.removeEventListener("pointermove", onMove);
+      bar.removeEventListener("pointerup", onUp);
+      bar.removeEventListener("pointercancel", onUp);
+      setSplitDrag(null);
+      setPanel((p) => setRatio(p, now));
+    };
+    bar.addEventListener("pointermove", onMove);
+    bar.addEventListener("pointerup", onUp);
+    bar.addEventListener("pointercancel", onUp);
+  };
   // What the agent is doing to the page on screen: said over a page it
   // wrote this turn, and in the tab of one it has not written yet.
   const PRESENCE: Record<Presence, Parameters<typeof t>[0]> = { planning: "presence_planning", thinking: "presence_thinking", writing: "presence_writing", saving: "presence_saving", working: "presence_working", reporting: "presence_reporting", waiting: "presence_waiting" };
@@ -4102,12 +4141,17 @@ export default function App({
     const now = presence(turns[threadKey]?.phase, isLanded);
     return now ? t(PRESENCE[now]) : null;
   };
-  const pageDoing = activeTab?.kind === "page" && madeNow[threadKey]?.includes(activeTab.id) ? doingTo(true) : null;
+  const pageDoing = (tab: PanelTab) => (tab.kind === "page" && madeNow[threadKey]?.includes(tab.id) ? doingTo(true) : null);
   /**
    * The side panel: the strip, and under it the tab on screen. What must
    * not lose its state stays mounted while its tab exists, only hidden:
    * a shell keeps its screen, the files their unsaved drafts, the browser
    * its page. A page and the board are drawn again when their turn comes.
+   *
+   * Split in two, the body shows two tabs, one above the other, with a
+   * divider that drags. The slots stay where they are in the tree and are
+   * only placed in a half by a class: moving one to another parent would
+   * mount it again, and a shell would lose its screen for it.
    */
   const sidePanel = () => (
     <div className="sidepanel">
@@ -4118,6 +4162,11 @@ export default function App({
         onActivate={(id) => setPanel((p) => activate(p, id))}
         onClose={closePanelTab}
         onMove={(id, to) => setPanel((p) => moveTab(p, id, to))}
+        lower={panel.split?.tabs}
+        lowerActive={panel.split?.active}
+        onToggleSplit={() => setPanel(toggleSplit)}
+        onSplit={(id) => setPanel((p) => splitTab(p, id))}
+        onJoin={(id) => setPanel((p) => joinTab(p, id))}
         onLaunch={launch}
         onHide={() => {
           setPanelWide(false);
@@ -4143,15 +4192,28 @@ export default function App({
           </>
         }
       />
-      <div className="sidepanel-body">
+      <div
+        ref={sideBodyRef}
+        className={`sidepanel-body ${panel.split ? "split" : ""} ${splitDrag != null ? "dragging" : ""}`}
+        style={panel.split ? ({ "--split": splitRatio } as React.CSSProperties) : undefined}
+      >
         {!activeTab && <PanelLauncher items={launchItems} onLaunch={launch} />}
         {threadShells.length > 0 && (
-          <div className="sidepanel-slot" style={activeTab?.kind === "terminal" ? undefined : { display: "none" }}>
-            <TerminalPane shells={threadShells} active={termTab} cwd={focusedFolder ?? activeProject?.path} onAddShell={addShell} onCloseShell={closeShell} onActivate={setTermTab} />
+          // A shell in each half: the one pane spans both and places them.
+          <div {...(upShell && lowShell ? { className: "sidepanel-slot both" } : slotOf((x) => x.kind === "terminal"))}>
+            <TerminalPane
+              shells={threadShells}
+              active={upShell ?? lowShell ?? termTab}
+              lower={upShell && lowShell ? lowShell : undefined}
+              cwd={focusedFolder ?? activeProject?.path}
+              onAddShell={addShell}
+              onCloseShell={closeShell}
+              onActivate={setTermTab}
+            />
           </div>
         )}
         {railHas("arquivos") && (
-          <div className="sidepanel-slot" style={activeTab?.kind === "files" ? undefined : { display: "none" }}>
+          <div {...slotOf((x) => x.kind === "files")}>
             {/* The files' own bar: the tree toggle and the open files. */}
             <div className="sidepanel-bar">
               <TreeToggle open={filesTree.open} onToggle={filesTree.toggle} />
@@ -4187,12 +4249,14 @@ export default function App({
           </div>
         )}
         {railHas("browser") && (
-          <div className="sidepanel-slot" style={activeTab?.kind === "browser" ? undefined : { display: "none" }}>
-            <BrowserPanel key={threadKey} storageKey={threadKey} hidden={activeTab?.kind !== "browser"} onTalk={(text) => setComposerPrefill({ text, nonce: Date.now() })} />
+          <div {...slotOf((x) => x.kind === "browser")}>
+            {/* The page is a native view over the window: it steps aside
+                while the divider is dragged, and comes back in its half. */}
+            <BrowserPanel key={threadKey} storageKey={threadKey} hidden={!browserOnScreen || splitDrag != null} onTalk={(text) => setComposerPrefill({ text, nonce: Date.now() })} />
           </div>
         )}
-        {activeTab?.kind === "board" && (
-          <div className="sidepanel-slot">
+        {(activeTab?.kind === "board" || lowerTab?.kind === "board") && (
+          <div {...slotOf((x) => x.kind === "board")}>
             <Board
               tasks={board}
               projects={isMain ? allProjects : undefined}
@@ -4208,39 +4272,60 @@ export default function App({
             />
           </div>
         )}
-        {activeTab?.kind === "making" && (
-          <div className="sidepanel-slot">
-            <MakingPane
-              command={activeTab.command}
-              pageKind={activeTab.pageKind}
-              request={activeTab.request}
-              doing={doingTo(false)}
-            />
-          </div>
-        )}
-        {activeTab?.kind === "page" && (
-          <div className="sidepanel-slot">
-            {pageDoing && (
-              <div className="page-presence" role="status" aria-live="polite">
-                <span className="making-dot" aria-hidden="true" />
-                {pageDoing}
+        {[activeTab, lowerTab].map(
+          (tab) =>
+            tab?.kind === "making" && (
+              <div key={tab.id} {...slotOf((x) => x.id === tab.id)}>
+                <MakingPane command={tab.command} pageKind={tab.pageKind} request={tab.request} doing={doingTo(false)} />
               </div>
-            )}
-            <ArtifactPane
-              key={activeTab.id}
-              sel={{ space: activeTab.space, id: activeTab.page }}
-              // A page named inside the page: this tab becomes it.
-              onSel={(next) => setPanel((p) => retarget(p, activeTab.id, pageTab(next.space, next.id)))}
-              tick={artTick}
-              colourOf={colourOf}
-              onOpenTask={(title, sessionId) => void openTaskByTitle(title, sessionId)}
-              onTakeTo={takePageTo}
-              onSendTo={sendPageTo}
-              // The chat beside the page is the one on screen (decision D4).
-              onTalk={(text) => setComposerPrefill({ text, nonce: Date.now() })}
-              recentChats={recentChats}
-            />
-          </div>
+            ),
+        )}
+        {/* A page in each half: two panes, each keyed by its tab, so one
+            that changes half is not read again. */}
+        {[activeTab, lowerTab].map(
+          (tab) =>
+            tab?.kind === "page" && (
+              <div key={tab.id} {...slotOf((x) => x.id === tab.id)}>
+                {pageDoing(tab) && (
+                  <div className="page-presence" role="status" aria-live="polite">
+                    <span className="making-dot" aria-hidden="true" />
+                    {pageDoing(tab)}
+                  </div>
+                )}
+                <ArtifactPane
+                  key={tab.id}
+                  sel={{ space: tab.space, id: tab.page }}
+                  // A page named inside the page: this tab becomes it.
+                  onSel={(next) => setPanel((p) => retarget(p, tab.id, pageTab(next.space, next.id)))}
+                  tick={artTick}
+                  colourOf={colourOf}
+                  onOpenTask={(title, sessionId) => void openTaskByTitle(title, sessionId)}
+                  onTakeTo={takePageTo}
+                  onSendTo={sendPageTo}
+                  // The chat beside the page is the one on screen (decision D4).
+                  onTalk={(text) => setComposerPrefill({ text, nonce: Date.now() })}
+                  recentChats={recentChats}
+                />
+              </div>
+            ),
+        )}
+        {panel.split && (
+          <div
+            className="sidepanel-divider"
+            role="separator"
+            aria-orientation="horizontal"
+            aria-valuemin={20}
+            aria-valuemax={80}
+            aria-valuenow={Math.round(splitRatio * 100)}
+            tabIndex={0}
+            title={t("panel_divider")}
+            onPointerDown={dragDivider}
+            onKeyDown={(e) => {
+              if (e.key !== "ArrowUp" && e.key !== "ArrowDown") return;
+              e.preventDefault();
+              setPanel((p) => setRatio(p, (p.split?.ratio ?? 0.5) + (e.key === "ArrowUp" ? -0.05 : 0.05)));
+            }}
+          />
         )}
       </div>
     </div>

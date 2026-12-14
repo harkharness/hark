@@ -5,10 +5,12 @@ sidebar:
   order: 2
 banner:
   content: "<b>O Hark está em desenvolvimento.</b> A maior parte dos testes até agora foi feita com o CLI do Claude Code no macOS. Usa outro agente ou sistema? <a href=\"/docs/pt-br/build/testing-other-agents-and-oss/\">Ajude a testar.</a>"
-source_hash: 2e0c05b81302
+source_hash: cf2a83d2ad6a
 ---
 
 Cada chat tem um painel lateral, uma faixa de abas à direita do chat e da sua barra de sessão, como no app do Claude Code. Uma página, um shell, os arquivos, o navegador: cada um abre como aba, e a que está na tela tem a altura inteira do painel. Várias páginas ficam abertas lado a lado, e cada shell é uma aba própria. Um botão no topo do chat mostra e esconde o painel (`⌘.`); sem nada aberto o painel é um lançador que lista o que pode abrir ali, cada item com seu atalho (`⌘J` um terminal, `⇧⌘F` os arquivos, `⇧⌘B` o navegador), e o `+` da faixa é a mesma lista em forma de menu. Uma aba fecha no `×` ou com o botão do meio e arrasta para outro lugar; as setas à direita fazem o painel tomar a janela. As abas pertencem ao chat em que foram abertas: volte a um chat e suas páginas e seu arquivo aberto estão lá, e outro chat tem as suas. Um shell é um processo, então não é reaberto sozinho.
+
+O painel também se divide em dois, uma metade acima da outra, para ver duas coisas ao mesmo tempo: os arquivos sobre um terminal, uma página sobre o navegador. O botão à direita da faixa manda a aba que está na tela para a metade de baixo e, com o painel dividido, junta tudo de novo; um clique direito numa aba manda aquela para baixo ou a traz de volta para cima. A faixa continua uma só: a aba que mora embaixo ganha uma linha sob o nome, cada metade acende a aba que mostra, e um clique numa aba a traz para a tela na sua própria metade. A linha entre as metades arrasta, e cada chat lembra a sua divisão junto com as abas. Fechar a última aba de uma metade junta o painel.
 
 ## O chat
 

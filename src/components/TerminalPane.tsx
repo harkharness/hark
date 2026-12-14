@@ -99,6 +99,7 @@ export function TerminalResume({
 export default function TerminalPane({
   shells,
   active,
+  lower,
   cwd,
   onAddShell,
   onCloseShell,
@@ -108,17 +109,20 @@ export default function TerminalPane({
   shells: string[];
   /** Active shell id. */
   active: string;
+  /** A second shell on screen, under the active one: the side panel is
+   *  split in two and each half shows a shell. */
+  lower?: string;
   cwd?: string;
   onAddShell: () => void;
   onCloseShell: (id: string) => void;
   onActivate: (id: string) => void;
 }) {
   return (
-    <div className="termpane">
+    <div className={`termpane ${lower ? "two" : ""}`}>
       {/* Shells stay mounted (hidden) so switching tabs never loses the
           screen; the PTY lives on the Rust side either way. */}
       {shells.map((id) => (
-        <div key={id} className="term-slot" style={{ display: active === id ? "flex" : "none" }}>
+        <div key={id} className={`term-slot ${lower === id ? "low" : ""}`} style={{ display: active === id || lower === id ? "flex" : "none" }}>
           <ShellTerminal id={id} cwd={cwd} onExit={() => onCloseShell(id)} />
         </div>
       ))}

@@ -109,6 +109,71 @@ describe("the strip of tabs of the side panel", () => {
   });
 });
 
+describe("the strip of a panel split in two", () => {
+  const shell = "terminal:sh-1";
+  const split = { lower: [shell], lowerActive: shell };
+
+  it("says which tab each half shows, and which tabs live below", () => {
+    const { getByRole } = mount(split);
+    expect(getByRole("tab", { name: "Arquivos" }).getAttribute("aria-selected")).toBe("true");
+    expect(getByRole("tab", { name: "Terminal 1" }).getAttribute("aria-selected")).toBe("true");
+    expect(getByRole("tab", { name: "ADR 004" }).getAttribute("aria-selected")).toBe("false");
+    expect(getByRole("tab", { name: "Terminal 1" }).closest(".panel-tab")!.className).toContain("low");
+    expect(getByRole("tab", { name: "Arquivos" }).closest(".panel-tab")!.className).not.toContain("low");
+    expect(getByRole("tab", { name: "Terminal 1" }).getAttribute("title")).toBe(t("panel_tab_below", { name: "Terminal 1" }));
+  });
+
+  it("one button splits the panel, and joins it when it is split", () => {
+    const onToggleSplit = vi.fn();
+    const whole = mount({ onToggleSplit });
+    const button = whole.getByTitle(t("panel_split"));
+    expect(button.getAttribute("aria-pressed")).toBe("false");
+    fireEvent.click(button);
+    expect(onToggleSplit).toHaveBeenCalledTimes(1);
+    cleanup();
+    const halves = mount({ onToggleSplit, ...split });
+    expect(halves.getByTitle(t("panel_join")).getAttribute("aria-pressed")).toBe("true");
+  });
+
+  it("offers no split with one tab, where there would be nothing to show in a half", () => {
+    const { queryByTitle } = mount({ onToggleSplit: vi.fn(), tabs: [tabs[0]] });
+    expect(queryByTitle(t("panel_split"))).toBeNull();
+  });
+
+  it("a right click on a tab sends it below, or brings it back up", () => {
+    const onSplit = vi.fn();
+    const onJoin = vi.fn();
+    const { getByRole, queryByRole } = mount({ onSplit, onJoin, ...split });
+    fireEvent.contextMenu(getByRole("tab", { name: "ADR 004" }));
+    expect(queryByRole("menuitem", { name: t("panel_tab_join") })).toBeNull();
+    fireEvent.click(getByRole("menuitem", { name: t("panel_tab_split") }));
+    expect(onSplit).toHaveBeenCalledWith("page:webhook-api/adr-004");
+    expect(queryByRole("menu")).toBeNull();
+    fireEvent.contextMenu(getByRole("tab", { name: "Terminal 1" }));
+    expect(queryByRole("menuitem", { name: t("panel_tab_split") })).toBeNull();
+    fireEvent.click(getByRole("menuitem", { name: t("panel_tab_join") }));
+    expect(onJoin).toHaveBeenCalledWith(shell);
+  });
+
+  it("the last tab of the upper half is not offered the way down", () => {
+    const { getByRole, queryByRole } = mount({ onSplit: vi.fn(), onJoin: vi.fn(), lower: ["page:webhook-api/adr-004", shell], lowerActive: shell });
+    fireEvent.contextMenu(getByRole("tab", { name: "Arquivos" }));
+    expect(queryByRole("menuitem", { name: t("panel_tab_split") })).toBeNull();
+    // The menu still closes the tab.
+    expect(getByRole("menuitem", { name: t("panel_tab_close", { name: "Arquivos" }) })).toBeTruthy();
+  });
+
+  it("the tab's menu closes on Escape, and closes the tab when asked", () => {
+    const { getByRole, queryByRole, onClose } = mount({ onSplit: vi.fn(), onJoin: vi.fn() });
+    fireEvent.contextMenu(getByRole("tab", { name: "ADR 004" }));
+    fireEvent.keyDown(document, { key: "Escape" });
+    expect(queryByRole("menu")).toBeNull();
+    fireEvent.contextMenu(getByRole("tab", { name: "ADR 004" }));
+    fireEvent.click(getByRole("menuitem", { name: t("panel_tab_close", { name: "ADR 004" }) }));
+    expect(onClose).toHaveBeenCalledWith("page:webhook-api/adr-004");
+  });
+});
+
 describe("the empty panel is a launcher", () => {
   it("lists what can be opened beside the chat, with shortcuts and what already runs", () => {
     const { getByRole } = render(<PanelLauncher items={items} onLaunch={vi.fn()} />);

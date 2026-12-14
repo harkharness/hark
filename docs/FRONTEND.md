@@ -54,7 +54,12 @@ src/
     ShellTerminal.tsx the PTY terminal (xterm) and TerminalPane, its frame
     PanelStrip.tsx    the side panel's strip of tabs, its "+" and the
                       launcher an empty panel shows (lib/panelTabs.ts is
-                      the model: one chat's tabs, pure)
+                      the model: one chat's tabs, pure). The panel splits
+                      in two halves (`split` in the model: the tabs that
+                      live below, the one shown there, the ratio); App
+                      places each slot in a half by a class and never
+                      moves it to another parent, so a shell keeps its
+                      screen. `?demo=split` shows it.
     PanelFrame.tsx    a framed column with a title bar (the Links of the
                       artifacts view; the chat's panels are tabs now)
     TurnStatus.tsx    the clock under the composer while a turn runs

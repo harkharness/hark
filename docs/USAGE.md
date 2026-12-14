@@ -130,6 +130,14 @@ and drags to another place; the arrows at the right make the panel take
 the window. The tabs belong to the chat they were opened in: come back
 to a chat and its pages and its open file are there, and another chat
 has its own. A shell is a process, so it is not reopened by itself.
+The panel also splits in two, one half above the other, to see two
+things at once (the files over a terminal, a page over the browser):
+the button at the right of the strip sends the tab on screen to the
+lower half, or joins a split panel; a right click on a tab sends that
+one below or brings it back up. The strip stays one: a tab that lives
+below wears a line under its name, and a click on a tab shows it in its
+own half. The line between the halves drags; each chat remembers its
+split, and closing the last tab of a half joins the panel.
 The board and the artifacts are views of
 their own, with no chat panels; the artifacts view has the page's links
 instead.
