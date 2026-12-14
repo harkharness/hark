@@ -249,7 +249,7 @@ mod tests {
         let found = locate();
         let chrome = found.chrome.expect("no Chrome, Chromium or Edge on this machine");
         let page = std::env::var("HARK_FILM_PAGE").ok().and_then(|p| std::fs::read_to_string(p).ok()).unwrap_or_else(|| {
-            "<!doctype html><html><head><style>section{background:#123;color:#fff;font:600 80px sans-serif;display:flex;align-items:center;justify-content:center}.in{animation:in 1s linear both}@keyframes in{from{opacity:0}to{opacity:1}}</style></head><body><section data-scene=\"One\" data-duration=\"1\"><h1 class=\"in\">One</h1></section><section data-scene=\"Two\" data-duration=\"1\" style=\"background:#531\"><h1 class=\"in\">Two</h1></section></body></html>".to_string()
+            "<!doctype html><html><head><style>section{background:#123;color:#fff;font:600 80px sans-serif;display:flex;align-items:center;justify-content:center}.in{animation:in 1s linear both}@keyframes in{from{opacity:.2}to{opacity:1}}</style></head><body><section data-scene=\"One\" data-duration=\"1\"><h1 class=\"in\">One</h1></section><section data-scene=\"Two\" data-duration=\"1\" style=\"background:#531\"><h1 class=\"in\">Two</h1></section></body></html>".to_string()
         });
         let keep = std::env::var("HARK_FILM_OUT").ok();
 

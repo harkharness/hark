@@ -315,21 +315,12 @@ pub fn filmed_document(html: &str) -> String {
     let page = without_blocks(&page, "<style", "</style>", |head| head.contains("data-hark-player"));
     let page = without_http_equiv(&page);
     let lower = page.to_ascii_lowercase();
-    // After the doctype (before it, the page would be drawn in quirks mode).
-    let tag_end = |name: &str| {
-        let mut from = 0;
-        while let Some(found) = lower[from..].find(name) {
-            let start = from + found;
-            let after = lower.as_bytes().get(start + name.len()).copied();
-            if matches!(after, Some(b'>')) || after.is_some_and(|b| b.is_ascii_whitespace()) {
-                return lower[start..].find('>').map(|e| start + e + 1);
-            }
-            from = start + name.len();
-        }
-        None
-    };
-    let doctype = || if lower.trim_start().starts_with("<!doctype") { lower.find('>').map(|e| e + 1) } else { None };
-    let at = tag_end("<head").or_else(|| tag_end("<html")).or_else(doctype).unwrap_or(0);
+    // The very first thing the browser reads, after the doctype alone
+    // (before it, the page would be drawn in quirks mode). Not "inside
+    // the head the page wrote": an element written before that `<head>`
+    // closes the head for the parser, and a policy placed after the tag
+    // would land in the body, where it has no say.
+    let at = if lower.trim_start().starts_with("<!doctype") { lower.find('>').map(|e| e + 1).unwrap_or(0) } else { 0 };
     let rule = format!("<meta http-equiv=\"Content-Security-Policy\" content=\"{}\">", film_csp());
     let ruled = format!("{}{}{}", &page[..at], rule, &page[at..]);
     let mine = format!(
@@ -598,7 +589,7 @@ mod tests {
         let hash = base64(&sha2::Sha256::digest(scripts(&doc)[0].as_bytes()));
         assert!(doc.contains(&format!("script-src 'sha256-{hash}'")));
         let rule = doc.find("Content-Security-Policy").unwrap();
-        assert!(rule > doc.find("<HEAD>").unwrap() && rule < doc.find("<title>").unwrap());
+        assert!(rule > doc.find("<!DOCTYPE html>").unwrap() && rule < doc.find("<html>").unwrap());
         // The script sits where the scenes already exist.
         assert!(doc.find(FRAME_SCRIPT).unwrap() > doc.find("data-scene=\"A\"").unwrap());
         assert!(doc.find(FRAME_SCRIPT).unwrap() < doc.find("</body>").unwrap());
@@ -629,6 +620,20 @@ mod tests {
         assert!(!doc.contains("script-src *"));
         assert_eq!(doc.matches("http-equiv").count(), 1);
         assert!(doc.contains("<meta charset=\"utf-8\">"));
+    }
+
+    #[test]
+    fn the_policy_comes_before_anything_the_page_says() {
+        // An element before the head closes the head for the parser: the
+        // `<head>` further down is ignored, and a policy written after it
+        // would sit in the body, where a browser gives it no say.
+        let page = "<!doctype html><html><iframe src=\"file:///etc/hosts\"></iframe><head><title>x</title></head><body><section data-scene></section></body></html>";
+        let doc = filmed_document(page);
+        assert!(doc.starts_with("<!doctype html><meta http-equiv=\"Content-Security-Policy\""));
+        assert!(doc.find("http-equiv").unwrap() < doc.find("<iframe").unwrap());
+        // Without a doctype it is the first thing in the file.
+        let plain = filmed_document("<html><head><title>x</title></head><body><section data-scene></section></body></html>");
+        assert!(plain.starts_with("<meta http-equiv=\"Content-Security-Policy\""));
     }
 
     #[test]
