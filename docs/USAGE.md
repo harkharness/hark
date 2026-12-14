@@ -359,6 +359,19 @@ people is a JSON merge conflict like any other.
   milestone. A lasso on the background selects notes, and "ask about
   the selection" takes them to a chat as text (only the excerpt enters,
   with the page's link).
+- **A deck's slides, by hand.** With scripts on, the thumbnails under a
+  deck change the deck itself. Each one has a menu (its button, or a
+  right click): new slide after, duplicate, move earlier, move later,
+  remove. The plus at the end of the strip, and the one in the bar, adds
+  a slide after the one on screen; dragging a thumbnail moves the slide,
+  and a line shows where it will land. A new slide is a blank section
+  dressed like its neighbour, with a title to replace; a copy gets ids
+  of its own. Each change touches only that slide in the file and is one
+  version of the page, and a deck always keeps one slide. When the file
+  does not hold the same slides the screen shows (slides that are not
+  `<section>`s, or one inside another) the thumbnails only navigate:
+  "edit the source" then. A comment anchored to a slide keeps its
+  number: after a move it points at the slide that now has that number.
 - **Words edited in place.** With scripts on, a double click on a text
   in a deck, a design or an html document makes it editable right there
   (Esc cancels; Enter closes a heading). Hark places the change in the

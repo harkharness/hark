@@ -25,6 +25,10 @@ Notes on a canvas, groups around them and a timeline. Drag a note (into a group 
 
 Panels over data on this machine: a csv or json file of the project, a sqlite file (read-only, SELECT only) or a command of the project that prints csv or json. The numbers are cached beside the page with the instant they were taken; "refresh now" runs every source, and that is the only time a command runs. A query you **certify** is yours: the agent uses it and never rewrites it. "Sources and queries" shows each query with its preview and lets you edit it in place, add and remove queries and sources. A pencil on a panel opens its form (title, query, chart, columns), with move and remove; the cadence is a select in the header. "Data story" asks the light model for one paragraph over the panels, which becomes a child page or goes to a chat after you read it.
 
+## A deck's slides
+
+With scripts on, the thumbnails under a deck change the deck itself. Each thumbnail has a menu (its button, or a right click): new slide after, duplicate, move earlier, move later, remove. The plus at the end of the strip, and the one in the bar, adds a slide after the one on screen. Dragging a thumbnail moves the slide, and a line shows where it will land. A new slide is a blank section dressed like its neighbour, with a title to replace; a copy gets ids of its own. Each change touches only that slide in the file and is one version of the page, and a deck always keeps one slide. When the file does not hold the same slides the screen shows (slides that are not `<section>`s, or one inside another), the thumbnails only navigate: edit the source then. A comment anchored to a slide keeps its number: after a move it points at the slide that now has that number.
+
 ## Words edited in place
 
 With scripts on, a double click on a text in a deck, a design or an html document makes it editable right there (Esc cancels; Enter closes a heading). Hark places the change in the file by the element's old text, and refuses rather than guess when that text is not in the file exactly once. A markdown document edits with the source on the left and the rendered page on the right.

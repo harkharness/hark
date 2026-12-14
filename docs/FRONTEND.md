@@ -102,6 +102,12 @@ src/
                       comment's piece is now (lib/piece.ts reads the
                       answers: a guard; the frame's side is PICK_RUNTIME
                       in lib/artifactView.ts)
+    DeckStrip.tsx     a deck's thumbnails, and its slides changed by
+                      hand: a menu per slide, a plus, a drag with a line
+                      where it lands (lib/deckEdit.ts rewrites the file's
+                      text, only the moved or copied section, and returns
+                      null rather than guess; DeckViewer in Artifacts.tsx
+                      writes it as one version)
     SessionPanel.tsx  the rail's session panel: environment, context,
                       outputs, costs
     Reader.tsx        read-only session history

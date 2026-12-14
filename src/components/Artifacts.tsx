@@ -7,6 +7,8 @@ import { childrenOf, crumbOf, kindCounts, recents, rows } from "../lib/artifacts
 import FileViewer from "./FileViewer";
 import SharePopover, { type ShareRow } from "./SharePopover";
 import SheetView from "./SheetView";
+import DeckStrip from "./DeckStrip";
+import { addSlide, deckSlides, duplicateSlide, moveSlide, removeSlide, type DeckChange } from "../lib/deckEdit";
 import DashView from "./DashView";
 import BoardView from "./BoardView";
 import Markdown from "./Markdown";
@@ -622,9 +624,11 @@ function Home({
  * Hark's deck viewer: the 1280×720 stage scaled to the room, Hark's
  * pager under it (arrows, n/N, a filmstrip, present), the arrow keys.
  * The page only brings the slides; a deck that brought its own pager
- * keeps it and gets the stage alone (lib/artifactView).
+ * keeps it and gets the stage alone (lib/artifactView). The slides are
+ * changed by hand from the filmstrip (add, duplicate, move, remove):
+ * each change is the file rewritten (lib/deckEdit), one version.
  */
-function DeckViewer({
+export function DeckViewer({
   title,
   html,
   scripts,
@@ -633,10 +637,13 @@ function DeckViewer({
   frameRef,
   overlay,
   onSlide,
+  onEdit,
 }: {
   title: string;
   html: string;
   scripts: boolean;
+  /** The person changed the slides: the file's new text, to be written. */
+  onEdit?: (html: string) => Promise<unknown>;
   /** Scripts are off and a piece is being picked: the deck loads guarded,
    *  with Hark's scripts alone let in by this number. */
   guard?: string | null;
@@ -658,12 +665,18 @@ function DeckViewer({
   const ownFrame = useRef<HTMLIFrameElement>(null!);
   const frame = frameRef ?? ownFrame;
   const go = (n: number) => frame.current?.contentWindow?.postMessage({ hark: "slide", n }, "*");
+  /** The slide to show once the changed file has loaded: the frame starts over at its first. */
+  const want = useRef<number | null>(null);
+  const [refused, setRefused] = useState<string | null>(null);
   // The frame says where it is (and how many it has); Esc leaves present.
   useEffect(() => {
     const onMsg = (e: MessageEvent) => {
       const m = e.data as { hark?: string; at?: number } | null;
       if (!m || e.source !== frame.current?.contentWindow) return;
       if (m.hark === "slide" && typeof m.at === "number") {
+        const next = want.current;
+        want.current = null;
+        if (next != null && next !== m.at) return go(next);
         setAt(m.at);
         onSlide?.(m.at);
       }
@@ -684,6 +697,30 @@ function DeckViewer({
     return () => window.removeEventListener("keydown", onKey);
   }, [present, at]);
   const navigable = (scripts || !!guard) && count > 0;
+  // Changed by hand only when the file's slides are the ones on screen.
+  const byHand = !!onEdit;
+  const slides = useMemo(() => (byHand ? deckSlides(html) : null), [html, byHand]);
+  const editable = byHand && navigable && slides?.length === count;
+  const htmlRef = useRef(html);
+  htmlRef.current = html;
+  useEffect(() => setRefused(null), [html]);
+  const change = (make: (file: string) => DeckChange | null) => {
+    const next = make(htmlRef.current);
+    if (!next || !onEdit) return setRefused(t("deck_edit_refused"));
+    want.current = next.at;
+    onEdit(next.html).catch((err) => {
+      want.current = null;
+      setRefused(String(err));
+    });
+  };
+  const edit = editable
+    ? {
+        add: (after: number) => change((file) => addSlide(file, after, t("deck_slide_title"))),
+        duplicate: (n: number) => change((file) => duplicateSlide(file, n)),
+        remove: (n: number) => change((file) => removeSlide(file, n)),
+        move: (from: number, to: number) => change((file) => moveSlide(file, from, to)),
+      }
+    : null;
   return (
     <div className={`art-deck ${present ? "present" : ""}`}>
       <Stage title={title} html={doc} scripts={scripts || !!guard} frameRef={frame} overlay={overlay} />
@@ -702,6 +739,12 @@ function DeckViewer({
             <button className={`pill-btn ${strip ? "on" : ""}`} onClick={() => setStrip((s) => !s)}>
               {t("deck_strip")}
             </button>
+            {edit && !present && (
+              <button className="frame-ctl" title={t("deck_slide_add_here")} aria-label={t("deck_slide_add_here")} onClick={() => edit.add(at)}>
+                <Plus size={13} />
+              </button>
+            )}
+            {refused && <span className="art-deck-refused" role="alert">{refused}</span>}
           </>
         ) : (
           <span className="dim">{scripts ? t("deck_no_slides") : t("deck_scripts_off")}</span>
@@ -716,23 +759,7 @@ function DeckViewer({
           {present ? <Minimize2 size={11} /> : <Maximize2 size={11} />} {present ? t("deck_leave") : t("deck_present")}
         </button>
       </div>
-      {strip && navigable && (
-        <div className="art-strip">
-          {Array.from({ length: count }, (_, i) => (
-            <button key={i} className={`art-strip-slide ${i === at ? "on" : ""}`} onClick={() => go(i)} title={`${i + 1}`}>
-              <iframe
-                className="art-strip-frame"
-                title={`${title} ${i + 1}`}
-                sandbox="allow-scripts"
-                srcDoc={doc}
-                tabIndex={-1}
-                onLoad={(e) => e.currentTarget.contentWindow?.postMessage({ hark: "slide", n: i }, "*")}
-              />
-              <span>{i + 1}</span>
-            </button>
-          ))}
-        </div>
-      )}
+      {strip && navigable && <DeckStrip title={title} doc={doc} count={count} at={at} onGo={go} edit={present ? null : edit} />}
     </div>
   );
 }
@@ -1157,7 +1184,7 @@ function Page({
         ) : node.kind === "board" && !source ? (
           <BoardView space={space} id={node.id} onChanged={onSaved} onAsk={(text) => setTakeOpen(true, text)} onAnchor={onAnchor} marks={marks} />
         ) : html && !source && node.kind === "slides" ? (
-          <DeckViewer title={node.title} html={page.text} scripts={scripts} guard={guard} onStripPager={() => ipc.artifactStripPager(space, node.id).then(onSaved)} frameRef={frameRef} overlay={<>{markLayer(STAGE_W, STAGE_H)}{pieceLayer}</>} onSlide={setSlide} />
+          <DeckViewer title={node.title} html={page.text} scripts={scripts} guard={guard} onStripPager={() => ipc.artifactStripPager(space, node.id).then(onSaved)} onEdit={(text) => ipc.artifactWrite(space, node.id, text).then(onSaved)} frameRef={frameRef} overlay={<>{markLayer(STAGE_W, STAGE_H)}{pieceLayer}</>} onSlide={setSlide} />
         ) : html && !source && node.kind === "design" ? (
           <CanvasView
             title={node.title}

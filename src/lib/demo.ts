@@ -260,7 +260,7 @@ Postgres, one queue. Owned by the payments team; paged through infra.
 </body></html>`,
   "billing-v2-rollout": `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Billing v2 · rollout</title>
 <style>:root{color-scheme:light dark;--ink:#1f2430;--paper:#fff;--accent:#2f5fd1}@media(prefers-color-scheme:dark){:root{--ink:#d6dae3;--paper:#12151c;--accent:#7aa2f7}}body{margin:0;font:18px/1.5 -apple-system,"Segoe UI",sans-serif;color:var(--ink);background:var(--paper)}section{min-height:100vh;padding:8vh 10vw;box-sizing:border-box;border-bottom:1px solid rgba(128,128,128,.25)}h1{font-size:44px;margin:0 0 16px;letter-spacing:-.02em}h2{font-size:32px;margin:0 0 12px}.kicker{color:var(--accent);font-size:14px;letter-spacing:.08em;text-transform:uppercase}</style></head>
-<body><section><div class="kicker">Rollout</div><h1>Billing v2</h1><p>One week behind a flag, then the old route answers 410.</p></section><section><h2>Who calls v1 today</h2><p>Dashboard, worker, and nobody else.</p></section></body></html>`,
+<body><section><div class="kicker">Rollout</div><h1>Billing v2</h1><p>One week behind a flag, then the old route answers 410.</p></section><section><h2>Who calls v1 today</h2><p>Dashboard, worker, and nobody else.</p></section><section><h2>The week behind the flag</h2><p>Ten percent on Monday, half on Wednesday, everyone on Friday.</p></section><section><h2>After the week</h2><p>v1 answers 410 with a link to the migration note.</p></section></body></html>`,
   "infra-costs": JSON.stringify({ title: "Infra costs by month", tabs: [{ name: "Monthly", columns: ["month", "infra", "db", "total"], rows: [["sep/26", 412, 96, "=B2+C2"], ["oct/26", 438, 101, "=B3+C3"], ["nov/26", "=B3*1.03", "=C3*1.03", "=B4+C4"], ["average", "=AVERAGE(B2:B4)", "=AVERAGE(C2:C4)", "=AVERAGE(D2:D4)"]] }, { name: "By service", columns: ["service", "sep/26"], rows: [["api", 210]] }] }),
   usage: JSON.stringify({ title: "Dashboard: webhook usage", refresh: "hourly", sources: [{ id: "db", kind: "sqlite", path: "data/app.db" }], queries: [{ id: "deliveries_day", source: "db", sql: "SELECT 1" }], panels: [{ title: "active users", query: "deliveries_day", chart: "number" }, { title: "deliveries per day", query: "deliveries_day", chart: "bar" }, { title: "retention", query: "deliveries_day", chart: "line" }, { title: "latest", query: "deliveries_day", chart: "table" }, { title: "time to first delivery", query: "deliveries_day", chart: "number" }] }),
   "release-plan": JSON.stringify({ title: "Release 0.11 plan", groups: [{ id: "g1", title: "Quick-add", x: 24, y: 24, w: 338, h: 290 }, { id: "g2", title: "Reports", x: 390, y: 24, w: 338, h: 290 }, { id: "g3", title: "Open questions", x: 756, y: 24, w: 338, h: 290 }], notes: [{ id: "n1", text: "a", x: 48, y: 60, color: "yellow", group: "g1" }, { id: "n2", text: "b", x: 212, y: 60, color: "yellow", group: "g1" }, { id: "n3", text: "c", x: 48, y: 170, color: "yellow", group: "g1" }, { id: "n4", text: "d", x: 414, y: 60, color: "blue", group: "g2" }, { id: "n5", text: "e", x: 578, y: 60, color: "blue", group: "g2" }, { id: "n6", text: "f", x: 414, y: 170, color: "blue", group: "g2" }, { id: "n7", text: "g", x: 780, y: 60, color: "pink", group: "g3" }, { id: "n8", text: "h", x: 780, y: 170, color: "pink", group: "g3" }], links: [{ from: "n2", to: "n8" }, { from: "n6", to: "n4" }], timeline: [{ date: "2026-11-12", title: "a" }, { date: "2026-11-19", title: "b" }, { date: "2026-11-26", title: "c" }, { date: "2026-12-03", title: "d" }] }),
@@ -862,6 +862,15 @@ let heard = false;
 export const DEMO_COMMANDS: ReadonlySet<string> = new Set(Object.keys(C));
 
 export function demoInvoke<T>(cmd: string, args?: Record<string, unknown>): Promise<T> {
+  // An html page written by hand (a deck's slides added or moved, a word
+  // edited in place) stays written while the demo is open, and its tree
+  // is a new one, the way the window learns that a page changed.
+  if (cmd === "artifact_write" && typeof args?.text === "string" && /^\s*<(!doctype html|html)/i.test(args.text)) {
+    const [space, id] = [String(args.space), String(args.id)];
+    PAGE_TEXT[id] = args.text;
+    const tree = TREES[space];
+    if (tree) TREES[space] = { ...tree, nodes: tree.nodes.map((n) => (n.id === id ? { ...n, updated_at: new Date().toISOString() } : n)) };
+  }
   const fn = C[cmd];
   if (!fn) {
     console.warn(`demo: no answer for ${cmd}`);

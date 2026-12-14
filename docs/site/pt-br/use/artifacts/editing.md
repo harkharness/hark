@@ -5,7 +5,7 @@ sidebar:
   order: 2
 banner:
   content: "<b>O Hark está em desenvolvimento.</b> A maior parte dos testes até agora foi feita com o CLI do Claude Code no macOS. Usa outro agente ou sistema? <a href=\"/docs/pt-br/build/testing-other-agents-and-oss/\">Ajude a testar.</a>"
-source_hash: 182ba61dd97d
+source_hash: 5d209b3f9c3d
 ---
 
 Toda página é da pessoa para editar, e cada edição sua é uma versão que a página aceita na hora: suas próprias edições nunca são algo a revisar.
@@ -25,6 +25,10 @@ Notas em um canvas, grupos ao redor e uma linha do tempo. Arraste uma nota (para
 ## Um dashboard
 
 Painéis sobre dados desta máquina: um arquivo csv ou json do projeto, um arquivo sqlite (só leitura, só SELECT) ou um comando do projeto que imprime csv ou json. Os números ficam em cache ao lado da página com o instante em que foram tomados; "atualizar agora" roda todas as fontes, e essa é a única hora em que um comando roda. Uma consulta que você **certifica** é sua: o agente a usa e nunca a reescreve. "Fontes e consultas" mostra cada consulta com sua prévia e deixa você editá-la no lugar, adicionar e remover consultas e fontes. Um lápis em um painel abre seu formulário (título, consulta, gráfico, colunas), com mover e remover; a cadência é um seletor no cabeçalho. "História dos dados" pede ao modelo leve um parágrafo sobre os painéis, que vira uma página filha ou vai para um chat depois de você ler.
+
+## Os slides de uma apresentação
+
+Com scripts ligados, as miniaturas embaixo de uma apresentação mudam a própria apresentação. Cada miniatura tem um menu (o botão dela, ou um clique direito): novo slide depois, duplicar, mover para antes, mover para depois, remover. O mais no fim da faixa, e o da barra, adiciona um slide depois do que está na tela. Arrastar uma miniatura move o slide, e uma linha mostra onde ele vai cair. Um slide novo é uma seção em branco vestida como a vizinha, com um título para trocar; uma cópia ganha ids próprios. Cada mudança toca só aquele slide no arquivo e é uma versão da página, e uma apresentação sempre fica com um slide. Quando o arquivo não tem os mesmos slides que a tela mostra (slides que não são `<section>`, ou um dentro do outro), as miniaturas só navegam: edite a fonte nesse caso. Um comentário ancorado em um slide mantém o número: depois de uma mudança de ordem ele aponta para o slide que agora tem aquele número.
 
 ## Palavras editadas no lugar
 

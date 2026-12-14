@@ -3252,6 +3252,21 @@ button.scope-chip.pick > svg:last-child { color: var(--dim); }
 .art-strip-slide.on { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
 .art-strip-slide span { position: absolute; left: 4px; bottom: 2px; font: 10px var(--font-mono); color: #fff; text-shadow: 0 0 3px #000; }
 .art-strip-frame { width: 1280px; height: 720px; transform: scale(.1); transform-origin: 0 0; border: 0; pointer-events: none; background: #fff; }
+/* ---- a deck's slides changed by hand (lib/deckEdit, components/DeckStrip) ----
+   The thumbnail is a place that holds two buttons: the slide itself and
+   its menu. Dragged, it shows a line on the side it would land. */
+.art-strip-slide[draggable="true"] { cursor: grab; }
+.art-strip-go { display: block; width: 100%; height: 100%; padding: 0; border: 0; background: none; cursor: pointer; overflow: hidden; }
+.art-strip-more { position: absolute; top: 3px; right: 3px; width: 20px; height: 18px; display: grid; place-items: center; padding: 0; border: 0; border-radius: 5px; background: rgba(0,0,0,.62); color: #fff; opacity: 0; cursor: pointer; }
+.art-strip-slide:hover .art-strip-more, .art-strip-more:focus-visible, .art-strip-more[aria-expanded="true"] { opacity: 1; }
+.art-strip-slide.drop-before::before, .art-strip-slide.drop-after::after { content: ""; position: absolute; top: 0; bottom: 0; width: 3px; background: var(--accent); z-index: 2; pointer-events: none; }
+.art-strip-slide.drop-before::before { left: 0; }
+.art-strip-slide.drop-after::after { right: 0; }
+.art-strip-add { flex: 0 0 auto; width: 44px; height: 72px; display: grid; place-items: center; border: 1px dashed var(--border-strong); border-radius: 6px; background: none; color: var(--dim); cursor: pointer; }
+.art-strip-add:hover, .art-strip-add:focus-visible { color: var(--text-strong); border-color: var(--accent); outline: none; }
+.deck-menu { z-index: 70; }
+.deck-menu .panel-launch-row:disabled { opacity: .4; cursor: default; background: none; }
+.art-deck-refused { color: var(--err); font-size: var(--fs-meta); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 /* A deck's stage: fixed size, scaled to fit, centred. */
 .art-stage { flex: 1; min-height: 0; position: relative; overflow: hidden; background: var(--bg-deep); }
 /* A design: a dotted board walked like a map. The sheets are the page's;
