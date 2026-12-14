@@ -143,7 +143,8 @@ design is walked like a map, and one file can hold several screens: its
 artboards sit side by side on the canvas, each under its name. A motion is
 scenes on a stage, played like a video by Hark's own player (play, a bar to
 drag, a strip of scenes); it moves with css only and downloads as one html
-file that plays by itself. The gallery shows each page as a thumbnail drawn
+file that plays by itself, or as an MP4 made with the Chrome and the ffmpeg
+the machine already has. The gallery shows each page as a thumbnail drawn
 from its file. The agent writes a page through a skill Hark installs, the
 tree adopts it and remembers which chat it was born in, and "take to…" on a
 page carries it into any chat — Hark, the one it was born in, a recent one or
