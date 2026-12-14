@@ -19,4 +19,10 @@ updates:
     schedule: { interval: monthly }
     open-pull-requests-limit: 1
     groups: { npm: { patterns: ["*"], update-types: [minor, patch] } }
-    ignore: [{ dependency-name: "*", update-types: ["version-update:semver-major"] }]
+    # The Tauri api and cli follow the minor of the tauri crate in Cargo.lock:
+    # `tauri build` refuses an api one minor ahead of the crate. That bump is
+    # done by hand, crate and packages in one commit, and tried in the app.
+    ignore:
+      - { dependency-name: "*", update-types: ["version-update:semver-major"] }
+      - { dependency-name: "@tauri-apps/api", update-types: ["version-update:semver-minor"] }
+      - { dependency-name: "@tauri-apps/cli", update-types: ["version-update:semver-minor"] }
