@@ -253,11 +253,22 @@ const SHEET: &str = "A página é uma planilha (`.sheet.json`), no formato que a
 - Depois, uma aba por escrita: as linhas e, por último, as fórmulas (uma string que começa com `=`).\n\
 - Números que não vieram do pedido nem do projeto são inventados: diga quais no relatório.";
 
+const MOTION_PT: &str = "---\ncommand: motion\nkind: motion\ndescription: Um vídeo curto, cena a cena\nparts: cenas\nquestions:\n  - Duração: [15 s, 30 s, 60 s]\n  - Estilo: [Janelas em ordem, Texto grande, Diagrama]\n---\n";
+const MOTION_EN: &str = "---\ncommand: motion\nkind: motion\ndescription: A short video, scene by scene\nparts: cenas\nquestions:\n  - Length: [15 s, 30 s, 60 s]\n  - Style: [Windows in order, Big type, Diagram]\n---\n";
+const MOTION: &str = "A página é um motion: um vídeo curto em cenas, num `.html` só, com `<meta name=\"hark-kind\" content=\"motion\">`, desenhado para 1280×720.\n\
+\n\
+- Cada cena é um `<section data-scene=\"Nome\" data-duration=\"5\">`, filha direta do `<body>`. A duração é em segundos, de 1 a 60, e as cenas tocam na ordem do arquivo. De quatro a oito cenas; a soma das durações é a duração pedida.\n\
+- A animação é css: `@keyframes` e `animation` nos elementos da cena, com `animation-fill-mode: both` e `animation-delay` para a ordem de entrada. Nada dura mais que a cena em que está.\n\
+- Não escreva tocador, botões, teclas, contagem de tempo nem `<script>`: o Hark mostra uma cena por vez, toca, pausa e posiciona as animações. Não esconda nem empilhe as `<section>` você mesmo.\n\
+- Esqueleto: todas as cenas com o nome, a duração e `data-todo`, vazias: `<section data-scene=\"Abertura\" data-duration=\"4\" data-todo></section>`. O `<style>` do vídeo inteiro (fundo, tipografia, os `@keyframes` comuns) já vai nesta primeira escrita.\n\
+- Ao animar uma cena, tire o `data-todo` dela. Uma ideia por cena, pouco texto, grande. Sem som.\n\
+- Texto de verdade, do assunto do pedido; nada de lorem ipsum. Nomes e números de exemplo são inventados, e o relatório diz isso.";
+
 /// The recipes that come with the app, with the questions in the
 /// interface's language. The scripts are the agent's, in one language.
 pub fn builtin(english: bool) -> Vec<Recipe> {
     let pick = |pt: &'static str, en: &'static str| if english { en } else { pt };
-    [(pick(DESIGN_PT, DESIGN_EN), DESIGN), (pick(SLIDES_PT, SLIDES_EN), SLIDES), (pick(DOC_PT, DOC_EN), DOC), (pick(SHEET_PT, SHEET_EN), SHEET)]
+    [(pick(DESIGN_PT, DESIGN_EN), DESIGN), (pick(SLIDES_PT, SLIDES_EN), SLIDES), (pick(DOC_PT, DOC_EN), DOC), (pick(SHEET_PT, SHEET_EN), SHEET), (pick(MOTION_PT, MOTION_EN), MOTION)]
         .into_iter()
         .map(|(front, script)| {
             let mut recipe = parse(&format!("{front}{script}")).expect("a builtin recipe parses");
@@ -311,7 +322,7 @@ mod tests {
         for english in [false, true] {
             let all = builtin(english);
             let names: Vec<&str> = all.iter().map(|r| r.command.as_str()).collect();
-            assert_eq!(names, ["design", "slides", "doc", "sheet"]);
+            assert_eq!(names, ["design", "slides", "doc", "sheet", "motion"]);
             assert!(all.iter().all(|r| r.source == Source::Builtin && !r.questions.is_empty() && !r.description.is_empty()));
         }
         assert_eq!(builtin(true)[0].questions[0].label, "Size");
@@ -324,6 +335,23 @@ mod tests {
     fn the_design_recipe_asks_for_named_pieces() {
         // A comment on a piece says it by its name (domain::comments, Anchor::Element).
         assert!(DESIGN.contains("data-part=\"Botão pagar\""), "{DESIGN}");
+    }
+
+    #[test]
+    fn the_motion_recipe_says_what_a_scene_is_and_that_the_player_is_harks() {
+        let all = builtin(false);
+        let motion = all.iter().find(|r| r.command == "motion").expect("a /motion recipe comes with the app");
+        assert_eq!((motion.kind.as_str(), motion.parts.as_deref()), ("motion", Some("cenas")));
+        assert!(motion.script.contains("<meta name=\"hark-kind\" content=\"motion\">"), "{}", motion.script);
+        assert!(motion.script.contains("<section data-scene=\"Nome\" data-duration=\"5\">"), "{}", motion.script);
+        assert!(motion.script.contains("data-todo"), "the skeleton marks what is still to do: {}", motion.script);
+        // The agent writes the scenes and nothing that plays them.
+        assert!(motion.script.contains("Não escreva tocador") && motion.script.contains("`<script>`"), "{}", motion.script);
+        // The form asks how long, in both languages.
+        assert_eq!(motion.questions[0].label, "Duração");
+        assert_eq!(builtin(true).iter().find(|r| r.command == "motion").unwrap().questions[0].label, "Length");
+        let sent = wire("/motion lançamento da 0.12", &all);
+        assert!(sent.contains("todas as cenas no lugar"), "{sent}");
     }
 
     #[test]

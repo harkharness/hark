@@ -15,6 +15,9 @@ pub enum Kind {
     Doc,
     Slides,
     Design,
+    /// A short video: one html of scenes, each with its length, that
+    /// Hark plays (the page brings no player).
+    Motion,
     /// A spreadsheet the agent writes as json; Hark computes it.
     Sheet,
     /// A whiteboard: notes, groups, a timeline.
@@ -30,7 +33,7 @@ impl Kind {
     pub fn extension(self) -> &'static str {
         match self {
             Kind::Doc => "md",
-            Kind::Slides | Kind::Design => "html",
+            Kind::Slides | Kind::Design | Kind::Motion => "html",
             Kind::Sheet => "sheet.json",
             Kind::Board => "board.json",
             Kind::Data => "dash.json",
@@ -458,14 +461,15 @@ impl Tree {
 
 /// The kind a file's format allows: markdown is a document; a json kind
 /// is its extension; html is a deck unless the page was already one of
-/// the html kinds (a design stays a design through a rewrite).
+/// the html kinds (a design stays a design through a rewrite, a motion
+/// a motion).
 fn kind_for(path: &str, was: Kind) -> Kind {
     let ext = ext_of(path);
     if ext == "md" {
         Kind::Doc
     } else if let Some(k) = Kind::of_json_extension(ext) {
         k
-    } else if matches!(was, Kind::Slides | Kind::Design) {
+    } else if matches!(was, Kind::Slides | Kind::Design | Kind::Motion) {
         was
     } else {
         Kind::Slides
@@ -493,7 +497,7 @@ pub fn ext_of(path: &str) -> &'static str {
 }
 
 /// What a page is, from its file. Markdown is a document. An html page
-/// says so with `<meta name="hark-kind" content="doc|slides|design">`
+/// says so with `<meta name="hark-kind" content="doc|slides|design|motion">`
 /// (the skill asks agents for it); without the tag, a run of two or more
 /// slides (`class="slide"`, `data-slide`) is a deck, anything else a
 /// document. The old default (every html a deck) made the project's home
@@ -508,7 +512,7 @@ pub fn page_kind(path: &str, text: &str) -> Kind {
     let lower = text.to_ascii_lowercase();
     if let Some(at) = lower.find("name=\"hark-kind\"").or_else(|| lower.find("name='hark-kind'")) {
         let tag = &lower[at..lower[at..].find('>').map(|e| at + e).unwrap_or(lower.len())];
-        for (needle, kind) in [("slides", Kind::Slides), ("design", Kind::Design), ("doc", Kind::Doc)] {
+        for (needle, kind) in [("slides", Kind::Slides), ("design", Kind::Design), ("motion", Kind::Motion), ("doc", Kind::Doc)] {
             if tag.contains(&format!("content=\"{needle}\"")) || tag.contains(&format!("content='{needle}'")) {
                 return kind;
             }
@@ -935,6 +939,15 @@ mod tests {
         // The meta tag wins: the agent (or the person) said so.
         assert_eq!(page_kind("x.html", "<html><head><meta name=\"hark-kind\" content=\"design\"></head>"), Kind::Design);
         assert_eq!(page_kind("x.html", "<meta name='hark-kind' content='slides'>"), Kind::Slides);
+        // A motion is sections too, so only its tag tells it from a deck.
+        assert_eq!(
+            page_kind("x.html", "<meta name=\"hark-kind\" content=\"motion\"><section data-scene=\"Um\" data-duration=\"4\"></section><section data-scene=\"Dois\"></section>"),
+            Kind::Motion
+        );
+        assert_eq!(Kind::Motion.extension(), "html");
+        // A rewrite of the file leaves a motion a motion, as it leaves a design a design.
+        assert_eq!(kind_for("lancamento.html", Kind::Motion), Kind::Motion);
+        assert_eq!(kind_for("lancamento.html", Kind::Doc), Kind::Slides);
         assert_eq!(page_kind("x.html", "<meta name=\"hark-kind\" content=\"doc\"><section class=\"slide\"></section><section class=\"slide\">"), Kind::Doc);
         // No tag: a deck is a run of slides; anything else is a document.
         assert_eq!(page_kind("deck.html", "<body><section class=\"slide active\">1</section><section class=\"slide\">2</section></body>"), Kind::Slides);

@@ -76,6 +76,11 @@ pub fn set_kind(store: &dyn ArtifactStore, space: &str, id: &str, kind: Kind) ->
     save(store, space, &tree)
 }
 
+/// A title as a quoted html attribute.
+fn attr(text: &str) -> String {
+    format!("\"{}\"", text.replace('&', "&amp;").replace('"', "&quot;").replace('<', "&lt;"))
+}
+
 /// What a fresh page holds: a heading for a document, a shell for the
 /// HTML kinds, so the viewer has something to show before anyone types.
 fn seed(title: &str, kind: Kind) -> String {
@@ -84,6 +89,10 @@ fn seed(title: &str, kind: Kind) -> String {
         Kind::Doc => format!("# {title}\n\n"),
         Kind::Slides | Kind::Design => format!(
             "<!doctype html>\n<html lang=\"pt-BR\">\n<head>\n<meta charset=\"utf-8\">\n<title>{title}</title>\n</head>\n<body>\n<h1>{title}</h1>\n</body>\n</html>\n"
+        ),
+        Kind::Motion => format!(
+            "<!doctype html>\n<html lang=\"pt-BR\">\n<head>\n<meta charset=\"utf-8\">\n<title>{title}</title>\n<meta name=\"hark-kind\" content=\"motion\">\n</head>\n<body>\n<section data-scene={scene} data-duration=\"5\">\n<h1>{title}</h1>\n</section>\n</body>\n</html>\n",
+            scene = attr(title),
         ),
         Kind::Sheet => format!("{{\n  \"title\": {t},\n  \"tabs\": [\n    {{ \"name\": \"Aba 1\", \"columns\": [\"A\", \"B\"], \"rows\": [[\"\", \"\"]] }}\n  ]\n}}\n"),
         Kind::Board => format!("{{\n  \"title\": {t},\n  \"notes\": [],\n  \"groups\": [],\n  \"timeline\": []\n}}\n"),
@@ -594,7 +603,7 @@ pub fn page_excerpt(kind: Kind, text: &str, today: &str) -> String {
         Kind::Sheet => crate::domain::sheet::parse(text).map(|s| crate::domain::sheet::summary(&s, today, 40)).unwrap_or_else(|e| format!("(planilha inválida: {e})\n{text}")),
         Kind::Board => crate::domain::whiteboard::parse(text).map(|b| crate::domain::whiteboard::summary(&b)).unwrap_or_else(|e| format!("(quadro inválido: {e})\n{text}")),
         Kind::Data => crate::domain::dash::parse(text).map(|d| crate::domain::dash::summary(&d)).unwrap_or_else(|e| format!("(painel inválido: {e})\n{text}")),
-        Kind::Doc | Kind::Slides | Kind::Design => text.to_string(),
+        Kind::Doc | Kind::Slides | Kind::Design | Kind::Motion => text.to_string(),
     }
 }
 
@@ -688,6 +697,13 @@ mod tests {
     #[test]
     fn a_new_sheet_board_or_dashboard_is_seeded_as_minimal_json_the_viewer_can_open() {
         let (_d, s) = store();
+        // A motion starts as one empty scene under its tag: the viewer
+        // has a stage to show and the file already says what it is.
+        let motion = create(&s, "hark", None, "Lançamento", Kind::Motion, None, NOW).unwrap();
+        assert_eq!(motion.path, "lancamento.html");
+        let seeded = s.read_page("hark", "lancamento.html").unwrap();
+        assert!(seeded.contains("<meta name=\"hark-kind\" content=\"motion\">") && seeded.contains("data-scene=\"Lançamento\" data-duration=\"5\""), "{seeded}");
+        assert_eq!(crate::domain::artifacts::page_kind("lancamento.html", &seeded), Kind::Motion);
         let sheet = create(&s, "hark", None, "Custos de infra", Kind::Sheet, None, NOW).unwrap();
         assert_eq!(sheet.path, "custos-de-infra.sheet.json");
         let text = s.read_page("hark", &sheet.path).unwrap();

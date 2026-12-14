@@ -18,7 +18,7 @@ pub fn skill_md(root: &str) -> String {
     format!(
         r#"---
 name: hark-artifact
-description: Escreve ou atualiza uma página da documentação local do Hark (artefatos). Use quando o usuário pedir para documentar, registrar uma decisão, gerar um relatório, uma apresentação, um design, uma planilha, um quadro de notas ou um painel de dados que deva ficar guardado e organizado, ou disser "numa página do Hark".
+description: Escreve ou atualiza uma página da documentação local do Hark (artefatos). Use quando o usuário pedir para documentar, registrar uma decisão, gerar um relatório, uma apresentação, um design, um vídeo curto em cenas (motion), uma planilha, um quadro de notas ou um painel de dados que deva ficar guardado e organizado, ou disser "numa página do Hark".
 ---
 
 # Páginas do Hark
@@ -38,8 +38,8 @@ essa pasta e mostra tudo em árvore.
    e tudo que este texto diz sobre `{root}/<espaço>/` vale para ela.
    Páginas de outro projeto ou pessoais continuam em `{root}`.
 2. Escreva o arquivo com a ferramenta Write em
-   `{root}/<espaço>/<slug>.md` (markdown), `.html` (apresentação ou
-   design, um arquivo só, sem scripts externos), `.sheet.json`
+   `{root}/<espaço>/<slug>.md` (markdown), `.html` (apresentação,
+   design ou motion, um arquivo só, sem scripts externos), `.sheet.json`
    (planilha), `.board.json` (quadro) ou `.dash.json` (painel de dados).
    O slug é o título em minúsculas, sem acentos, com hífens:
    `adr-004-janela-unica.md`, `custos-de-infra.sheet.json`.
@@ -69,8 +69,9 @@ forma tanto quanto no conteúdo:
   imagens remotas; `<meta name="viewport">`, cores que funcionam em
   claro e escuro (`prefers-color-scheme`), uma ideia por tela, texto
   grande. Diga o que a página é com
-  `<meta name="hark-kind" content="slides">` (ou `design`, ou `doc` para
-  uma página html que é documento): é isso que dá o ícone e o visor.
+  `<meta name="hark-kind" content="slides">` (ou `design`, ou `motion`,
+  ou `doc` para uma página html que é documento): é isso que dá o ícone
+  e o visor.
   **Apresentação**: cada slide é um `<section>` direto no `<body>`,
   desenhado para 1280×720; não escreva paginador, nem teclas, nem
   contador: o Hark põe o palco, as setas, as miniaturas e o modo
@@ -111,6 +112,34 @@ Esqueleto de apresentação, para começar:
 <section><h2>Primeira ideia</h2><p>…</p></section>
 </body></html>
 ```
+
+## Motion (`.html`)
+
+Um vídeo curto feito de cenas, num arquivo só, desenhado para 1280×720.
+A página diz o que é com `<meta name="hark-kind" content="motion">`, e
+cada cena é um `<section data-scene="Nome" data-duration="5">` direto no
+`<body>`: o nome aparece na tira de cenas, a duração é em segundos (de 1
+a 60) e as cenas tocam na ordem do arquivo.
+
+```html
+<meta name="hark-kind" content="motion">
+<style>
+  section {{ background: #0f131b; color: #fff; font: 600 64px/1.1 -apple-system, "Segoe UI", sans-serif; display: grid; place-items: center; }}
+  .entra {{ animation: entra .8s both; }} .depois {{ animation-delay: .6s; }}
+  @keyframes entra {{ from {{ opacity: 0; transform: translateY(24px); }} to {{ opacity: 1; transform: none; }} }}
+</style>
+<section data-scene="Abertura" data-duration="4"><h1 class="entra">Uma ideia por cena</h1></section>
+<section data-scene="O produto" data-duration="6"><p class="entra depois">…</p></section>
+```
+
+A animação é css: `@keyframes` e `animation` nos elementos da cena, com
+`animation-fill-mode: both` e `animation-delay` para a ordem de entrada;
+nada dura mais que a cena. O tocador é do Hark: não escreva tocador,
+botões, teclas, contagem de tempo nem `<script>`, e não esconda nem
+empilhe as `<section>`. O Hark mostra uma cena por vez, toca, pausa,
+pula para uma cena e posiciona as animações de fora. Sem som. Um
+comentário aponta a cena pelo número e pelo nome: dê nomes curtos e
+diferentes.
 
 ## Planilha (`.sheet.json`)
 
@@ -288,6 +317,15 @@ mod tests {
         let md = skill_md("/Users/x/.hark/artifacts");
         // A comment on a piece says it by this name; without one it is "div[3] › span[1]".
         assert!(md.contains("data-part=\"Botão pagar\""), "the mark, with an example: {md}");
+    }
+
+    #[test]
+    fn the_skill_says_what_a_motion_is_and_that_it_brings_no_player() {
+        let md = skill_md("/Users/x/.hark/artifacts");
+        assert!(md.contains("<meta name=\"hark-kind\" content=\"motion\">"), "the tag that makes it a motion: {md}");
+        assert!(md.contains("<section data-scene=\"Nome\" data-duration=\"5\">"), "a scene, with its name and its seconds: {md}");
+        assert!(md.contains("não escreva tocador"), "the player is Hark's: {md}");
+        assert!(md.contains("`@keyframes`"), "the animation is css: {md}");
     }
 
     #[test]

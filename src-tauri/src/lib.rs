@@ -2898,6 +2898,7 @@ fn artifact_set_kind(space: String, id: String, kind: String) -> Result<(), Stri
         "doc" => hark_core::domain::artifacts::Kind::Doc,
         "slides" => hark_core::domain::artifacts::Kind::Slides,
         "design" => hark_core::domain::artifacts::Kind::Design,
+        "motion" => hark_core::domain::artifacts::Kind::Motion,
         "sheet" => hark_core::domain::artifacts::Kind::Sheet,
         "board" => hark_core::domain::artifacts::Kind::Board,
         "data" => hark_core::domain::artifacts::Kind::Data,
