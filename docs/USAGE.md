@@ -515,7 +515,9 @@ reads like the terminal you already use:
   button, and **Add to the chat** puts what is marked in the chat's
   field as text: the address, then each element's name, its words and
   the start of its html. You write the request under it and send it;
-  nothing is sent by itself. Going to another page ends the marking.
+  nothing is sent by itself. On macOS the picture button beside it adds
+  a picture of the page as it is, marks and all, to the same draft.
+  Going to another page ends the marking.
 - **The board, filtered** to that project, plus what the project has spent.
 
 ## Dispatching work

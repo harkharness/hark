@@ -36,6 +36,10 @@ export const browserHistory = (action: "back" | "forward" | "reload") => invoke(
 export const browserUrlNow = () => invoke<string | null>("browser_url_now");
 /** Marking on or off in the page: clicks mark elements, and the marks come back as the `hark-browser-marks` event. */
 export const browserMark = (on: boolean) => invoke("browser_mark", { on });
+/** Whether this system can take a picture of the browser panel's page. */
+export const browserCanShoot = () => invoke<boolean>("browser_can_shoot");
+/** A picture of the page as it shows now, marks and all: png bytes (lib/browserShot reads them). */
+export const browserShot = () => invoke<ArrayBuffer>("browser_shot");
 export const browserClose = () => invoke("browser_close");
 /** Hide the page without unloading it (its tab is behind another), and
  *  bring it back as it was. */

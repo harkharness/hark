@@ -76,7 +76,9 @@ src/
                       Marking: the shell runs Hark's marker in the page
                       and reads the marks back through a guard
                       (domain::browser_marks, browser_mark.js beside it);
-                      lib/browserMarks.ts makes them the chat's draft
+                      lib/browserMarks.ts makes them the chat's draft,
+                      and lib/browserShot.ts reads the picture of the
+                      page the shell hands over (domain::browser_shot)
     Artifacts.tsx     the documentation tree, a space's home, the open page
                       (html in a sandboxed frame) and the Links rail panel
     PageBar.tsx       a page's one-row bar (the name is a menu) and the

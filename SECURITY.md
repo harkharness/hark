@@ -86,6 +86,13 @@ Also by design:
   treated as the page's word: it becomes a draft in the chat's field,
   quoted, which you read and send or do not. It is never sent, opened
   or run by itself.
+- A picture of the page in the browser panel is taken only when you ask
+  for it, with marking on, by the system's own webview: pixels, nothing
+  the page chose to say. The bytes are checked as a png of a sane size
+  before they reach the window (`domain::browser_shot`), and they land
+  as an attachment of the same draft, which you can remove before
+  sending. What the picture shows is whatever the page showed: look at
+  it before it goes to an agent.
 - The window's policy lets no inline script run, and a page's frame
   inherits it. Hark's own frame scripts are let in one by one, by the
   hash of their text; a test keeps that list in step with the code.

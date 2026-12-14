@@ -5015,6 +5015,70 @@ fn browser_mark(app: AppHandle, on: bool) -> Result<(), String> {
     wv.eval(js).map_err(|e| e.to_string())
 }
 
+/// Whether this system can hand over a picture of the page. macOS only
+/// for now: the window offers the picture where it can be taken.
+#[tauri::command]
+fn browser_can_shoot() -> bool {
+    cfg!(target_os = "macos")
+}
+
+/// A picture of what the page shows now, marks and all, as png bytes for
+/// the chat's field. Only pixels leave the page, and they pass the guard
+/// (`domain::browser_shot`) before they reach the window: a png of a
+/// sane size, or nothing.
+#[tauri::command]
+async fn browser_shot(app: AppHandle) -> Result<tauri::ipc::Response, String> {
+    let wv = app.get_webview(BROWSER_LABEL).ok_or("browser closed")?;
+    let (tx, rx) = std::sync::mpsc::channel::<Result<Vec<u8>, String>>();
+    page_picture(&wv, tx)?;
+    // The system answers on the main thread, later: wait for it off it.
+    let png = tauri::async_runtime::spawn_blocking(move || rx.recv_timeout(std::time::Duration::from_secs(8)))
+        .await
+        .map_err(|e| e.to_string())?
+        .map_err(|_| "the page did not hand over a picture".to_string())??;
+    hark_core::domain::browser_shot::check(&png)?;
+    Ok(tauri::ipc::Response::new(png))
+}
+
+/// Ask the system's webview for a picture of itself; the answer, png
+/// bytes or why not, goes down the channel when the system has it.
+#[cfg(target_os = "macos")]
+fn page_picture(wv: &tauri::Webview, tx: std::sync::mpsc::Sender<Result<Vec<u8>, String>>) -> Result<(), String> {
+    wv.with_webview(move |pw| {
+        use objc2_app_kit::{NSBitmapImageFileType, NSBitmapImageRep, NSImage};
+        use objc2_foundation::{NSDictionary, NSError};
+        use objc2_web_kit::WKWebView;
+        let handle = pw.inner() as *const WKWebView;
+        if handle.is_null() {
+            let _ = tx.send(Err("the page has no view".into()));
+            return;
+        }
+        // SAFETY: on macOS the platform webview's handle is the WKWebView
+        // tauri made for this page, alive while this closure runs on the
+        // main thread, where every call below has to be made.
+        let view: &WKWebView = unsafe { &*handle };
+        let done = block2::RcBlock::new(move |image: *mut NSImage, _error: *mut NSError| {
+            // SAFETY: the system hands over a valid image or null.
+            let png = unsafe { image.as_ref() }
+                .and_then(|image| image.TIFFRepresentation())
+                .and_then(|tiff| NSBitmapImageRep::imageRepWithData(&tiff))
+                // SAFETY: an empty properties dictionary asks for the defaults.
+                .and_then(|rep| unsafe { rep.representationUsingType_properties(NSBitmapImageFileType::PNG, &NSDictionary::new()) })
+                .map(|data| data.to_vec());
+            let _ = tx.send(png.ok_or_else(|| "the page gave no picture".to_string()));
+        });
+        // SAFETY: no configuration means the visible part at its own size;
+        // the block is kept by the system until it has been called.
+        unsafe { view.takeSnapshotWithConfiguration_completionHandler(None, &done) };
+    })
+    .map_err(|e| e.to_string())
+}
+
+#[cfg(not(target_os = "macos"))]
+fn page_picture(_wv: &tauri::Webview, _tx: std::sync::mpsc::Sender<Result<Vec<u8>, String>>) -> Result<(), String> {
+    Err("a picture of the page is taken on macOS only, for now".into())
+}
+
 /// Back, forward or reload: history lives in the page's webview.
 #[tauri::command]
 fn browser_history(app: AppHandle, action: String) -> Result<(), String> {
@@ -7190,6 +7254,8 @@ pub fn run() {
             browser_history,
             browser_url_now,
             browser_mark,
+            browser_can_shoot,
+            browser_shot,
             browser_hide,
             browser_show,
             browser_close,

@@ -125,6 +125,16 @@ describe("a message that starts with ! is a shell command", () => {
     expect(bangCommand(onSubmit.mock.calls[0][0])).toBeNull();
   });
 
+  it("a picture put in the field from outside rides with the text and is named in it", () => {
+    const dataUrl = "data:image/png;base64,iVBORw0KGgo=";
+    const { enter, onSubmit, field, container } = mount({ prefill: { text: "On the page: the Pay button\n", nonce: 2, images: [{ dataUrl }] } });
+    expect(field.value).toBe("On the page: the Pay button\n[image 1] ");
+    expect(container.querySelectorAll(".composer-thumbs img, .thumb img").length).toBeGreaterThan(0);
+    enter();
+    expect(onSubmit).toHaveBeenCalledTimes(1);
+    expect(onSubmit.mock.calls[0][1]).toEqual([{ dataUrl }]);
+  });
+
   it("the up arrow brings a command back like any message sent", () => {
     const { type, enter, field } = mount();
     type("!git status");

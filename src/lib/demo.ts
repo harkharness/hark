@@ -852,6 +852,10 @@ const C: Record<string, (a: Args) => unknown> = {
     if (a?.on) window.setTimeout(() => demoEmit("hark-browser-marks", { marks: [{ path: ["#rotate"], text: "Rotate now", html: '<button id="rotate" class="btn primary">' }, { path: ["main[1]", "h1[1]"], text: "Signing keys" }] }), 400);
     return undefined;
   },
+  browser_can_shoot: () => true,
+  // A one-pixel png: enough for the field to show a picture rode along.
+  browser_shot: () =>
+    Uint8Array.from(atob("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg=="), (c) => c.charCodeAt(0)),
   browser_close: () => undefined,
   browser_hide: () => undefined,
   browser_show: () => undefined,

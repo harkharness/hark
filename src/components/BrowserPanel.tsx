@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from "react";
-import { ArrowLeft, ArrowRight, ExternalLink, RotateCw, SquareMousePointer } from "lucide-react";
+import { ArrowLeft, ArrowRight, ExternalLink, Image as Picture, RotateCw, SquareMousePointer } from "lucide-react";
 import * as ipc from "../lib/ipc";
 import { listen } from "../lib/events";
 import { marksFrom, marksText, type BrowserMark } from "../lib/browserMarks";
+import { pictureUrl } from "../lib/browserShot";
 import { t } from "../lib/i18n";
 
 const LAST_URL_KEY = "hark.browser.url";
@@ -33,8 +34,8 @@ export default function BrowserPanel({
 }: {
   storageKey?: string;
   hidden?: boolean;
-  /** What is marked goes to the field of the chat beside the page. Absent where there is none. */
-  onTalk?: (text: string) => void;
+  /** What is marked goes to the field of the chat beside the page, with a picture of the page when asked. Absent where there is none. */
+  onTalk?: (text: string, image?: string) => void;
 }) {
   const urlKey = `${LAST_URL_KEY}.${storageKey}`;
   const bodyRef = useRef<HTMLDivElement>(null);
@@ -59,12 +60,44 @@ export default function BrowserPanel({
   const [marks, setMarks] = useState<BrowserMark[]>([]);
   const markingRef = useRef(false);
   markingRef.current = marking;
+  // A picture of the page can ride with the marks, where the system takes one.
+  const [canShoot, setCanShoot] = useState(false);
+  const [picture, setPicture] = useState(false);
+  const [shotFailed, setShotFailed] = useState(false);
+  useEffect(() => {
+    let alive = true;
+    void Promise.resolve(ipc.browserCanShoot()).then((can) => alive && setCanShoot(can === true)).catch(() => {});
+    return () => {
+      alive = false;
+    };
+  }, []);
+  /** What is marked goes to the chat's field; the picture is taken first, while the marks are still drawn. */
+  const talk = () => {
+    if (!onTalk) return;
+    const text = marksText(url, marks);
+    if (!picture || !canShoot) {
+      onTalk(text);
+      setMark(false);
+      return;
+    }
+    void ipc
+      .browserShot()
+      .then((bytes) => pictureUrl(bytes))
+      .catch(() => null)
+      .then((image) => {
+        if (!image) setShotFailed(true);
+        // The words go either way: a picture that failed does not hold them back.
+        onTalk(text, image ?? undefined);
+        setMark(false);
+      });
+  };
   /** Another page has no marker and no marks. */
   const unmarked = () => {
     setMarking(false);
     setMarks([]);
   };
   const setMark = (on: boolean) => {
+    if (on) setShotFailed(false);
     setMarking(on);
     setMarks([]);
     ipc.browserMark(on).catch((err) => {
@@ -208,15 +241,19 @@ export default function BrowserPanel({
             <SquareMousePointer size={13} />
           </button>
         )}
-        {onTalk && marking && marks.length > 0 && (
+        {onTalk && marking && marks.length > 0 && canShoot && (
           <button
-            className="browser-add"
-            title={t("browser_mark_add_hint")}
-            onClick={() => {
-              onTalk(marksText(url, marks));
-              setMark(false);
-            }}
+            className={`frame-ctl ${picture ? "on" : ""}`}
+            aria-label={t("browser_mark_picture")}
+            aria-pressed={picture}
+            title={`${t("browser_mark_picture")} · ${t("browser_mark_picture_hint")}`}
+            onClick={() => setPicture(!picture)}
           >
+            <Picture size={13} />
+          </button>
+        )}
+        {onTalk && marking && marks.length > 0 && (
+          <button className="browser-add" title={t("browser_mark_add_hint")} onClick={talk}>
             {t("browser_mark_add", { n: marks.length })}
           </button>
         )}
@@ -226,6 +263,7 @@ export default function BrowserPanel({
       </div>
       {error && <div className="browser-error">{error}</div>}
       {marking && marks.length === 0 && <div className="browser-note">{t("browser_mark_on")}</div>}
+      {shotFailed && <div className="browser-note warn" role="status">{t("browser_mark_picture_failed")}</div>}
       <div className="browser-body" ref={bodyRef}>
         <span className="dim">{t("browser_hint")}</span>
       </div>

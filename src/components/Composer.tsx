@@ -140,7 +140,8 @@ export default function Composer({
   autoFocus?: boolean;
   /** Text put in the field from outside ("conversar sobre esta página"):
    *  a new nonce applies it again even when the text is the same. */
-  prefill?: { text: string; nonce: number };
+  /** Text put in the field from outside, with the pictures that ride with it. */
+  prefill?: { text: string; nonce: number; images?: Attachment[] };
   /** The folder a "!command" runs in: the chat's. Absent, it is home. */
   shellDir?: string;
 }) {
@@ -154,7 +155,10 @@ export default function Composer({
   useEffect(() => {
     if (!prefill) return;
     // Not typed here: whatever it starts with, it is prose (lib/bang).
-    const given = asProse(prefill.text);
+    // Pictures that came along are named in the text, like pasted ones.
+    const pics = prefill.images ?? [];
+    const given = asProse(prefill.text) + pics.map((_, i) => `[image ${i + 1}] `).join("");
+    if (pics.length > 0) setImages(pics);
     setText(given);
     setCaret(given.length);
     window.setTimeout(() => areaRef.current?.focus(), 0);

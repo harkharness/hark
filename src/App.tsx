@@ -372,7 +372,7 @@ export default function App({
   /** The side panel taking the whole work area (the menu stays). */
   const [panelWide, setPanelWide] = useState(false);
   /** Text handed to the composer from outside (a page to talk about). */
-  const [composerPrefill, setComposerPrefill] = useState<{ text: string; nonce: number } | undefined>();
+  const [composerPrefill, setComposerPrefill] = useState<{ text: string; nonce: number; images?: { dataUrl: string }[] } | undefined>();
   /** Cmd+P: bumped so the files window focuses its filter. */
   const [filesFocusKey, setFilesFocusKey] = useState(0);
   /** The history palette (Cmd+K, or the magnifier in the sidebar head). */
@@ -4252,7 +4252,7 @@ export default function App({
           <div {...slotOf((x) => x.kind === "browser")}>
             {/* The page is a native view over the window: it steps aside
                 while the divider is dragged, and comes back in its half. */}
-            <BrowserPanel key={threadKey} storageKey={threadKey} hidden={!browserOnScreen || splitDrag != null} onTalk={(text) => setComposerPrefill({ text, nonce: Date.now() })} />
+            <BrowserPanel key={threadKey} storageKey={threadKey} hidden={!browserOnScreen || splitDrag != null} onTalk={(text, image) => setComposerPrefill({ text, nonce: Date.now(), images: image ? [{ dataUrl: image }] : undefined })} />
           </div>
         )}
         {(activeTab?.kind === "board" || lowerTab?.kind === "board") && (

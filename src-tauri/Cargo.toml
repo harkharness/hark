@@ -32,6 +32,16 @@ tauri-plugin-deep-link = "2"
 # The browser panel's page is a child webview; on Linux its place in the
 # window is a GTK overlay Hark builds itself (lib.rs, gtk_place). Same
 # versions as tauri's, so the widgets are the same types.
+# A picture of the browser panel's page is asked of the system's own
+# webview (lib.rs, page_picture). The same crates and versions tauri
+# already builds with, named here for the few types Hark touches itself.
+[target.'cfg(target_os = "macos")'.dependencies]
+objc2 = "0.6"
+block2 = "0.6"
+objc2-foundation = { version = "0.3", features = ["NSData", "NSDictionary", "NSError", "NSString"] }
+objc2-app-kit = { version = "0.3", features = ["NSImage", "NSImageRep", "NSBitmapImageRep"] }
+objc2-web-kit = { version = "0.3", features = ["WKWebView", "WKSnapshotConfiguration", "block2", "objc2-app-kit"] }
+
 [target.'cfg(target_os = "linux")'.dependencies]
 gtk = "0.18"
 webkit2gtk = "2.0"
