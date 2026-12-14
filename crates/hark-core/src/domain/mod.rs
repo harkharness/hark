@@ -65,5 +65,6 @@ pub mod whiteboard;
 pub mod write_draft;
 pub mod browser_marks;
 pub mod browser_shot;
+pub mod motion_film;
 pub mod comments;
 pub mod voice_intent;
