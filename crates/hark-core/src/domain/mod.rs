@@ -62,6 +62,7 @@ pub mod vad;
 pub mod verdict;
 pub mod vocab;
 pub mod whiteboard;
+pub mod write_draft;
 pub mod browser_marks;
 pub mod browser_shot;
 pub mod comments;
