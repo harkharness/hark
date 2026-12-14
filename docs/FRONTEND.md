@@ -92,6 +92,11 @@ src/
                       (lib/panelTabs.ts `landed` turns it into the page,
                       lib/presence.ts says what the agent is doing,
                       lib/options.ts reads a reply's options: a guard)
+    SheetView.tsx     the sheet's grid, edited as a sheet: the block,
+                      the keys, the clipboard, the fill and move handles
+                      and one's own undo (lib/sheetGrid.ts holds the
+                      pure part; the edits themselves are ops of
+                      domain::sheet, computed in Rust)
     PieceLayer.tsx    picks an element of an html page: asks the page's
                       frame what is under the pointer and where a
                       comment's piece is now (lib/piece.ts reads the

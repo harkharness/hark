@@ -101,7 +101,11 @@ export type SheetOp =
   | { op: "add_tab"; name: string }
   | { op: "remove_tab"; tab: number }
   | { op: "set_format"; tab: number; col: number; format: SheetFormat | null }
-  | { op: "set_width"; tab: number; col: number; width: number | null };
+  | { op: "set_width"; tab: number; col: number; width: number | null }
+  /** A block written at once; `from` is where it was copied in this tab, `over` the size to cover (the block repeats). */
+  | { op: "paste"; tab: number; row: number; col: number; cells: string[][]; from?: [number, number] | null; over?: [number, number] | null }
+  | { op: "clear"; tab: number; row: number; col: number; rows: number; cols: number }
+  | { op: "move_range"; tab: number; row: number; col: number; rows: number; cols: number; to_row: number; to_col: number };
 /** A sheet page computed, with the agent's changes marked (app::artifacts::SheetView). */
 /** A dashboard's table (domain::dash::Table). */
 export type DataTable = { columns: string[]; rows: unknown[][] };
@@ -176,7 +180,8 @@ export type BgTask = { id: string; description: string; command: string; started
 /** A comment on a page and what it points at (domain::comments). */
 export type CommentAnchor =
   | { kind: "page" }
-  | { kind: "cell"; tab: number; row: number; col: number; tab_name?: string | null }
+  /** A cell of a sheet, or a block of them when rows and cols say how far it goes. */
+  | { kind: "cell"; tab: number; row: number; col: number; tab_name?: string | null; rows?: number | null; cols?: number | null }
   | { kind: "note"; id: string }
   | { kind: "panel"; index: number; title?: string | null }
   | { kind: "slide"; n: number }

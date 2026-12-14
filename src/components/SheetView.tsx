@@ -1,20 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Check, Copy, History, Plus, Sparkles, Undo2, X } from "lucide-react";
+import { Check, Copy, History, Plus, Redo2, Sparkles, Undo2, X } from "lucide-react";
 import * as ipc from "../lib/ipc";
 import { t } from "../lib/i18n";
+import { blockOf, clipBlock, columnName, fillTarget, rangeName, rangeOf, rangeSum, step, within, type Block, type Pos } from "../lib/sheetGrid";
 import type { CellRef, CommentAnchor, SheetFormat, SheetOp, SheetView as View } from "../types";
 
-/** A column index as its letter name: 0 → A, 26 → AA. */
-export function columnName(i: number): string {
-  let n = i;
-  let out = "";
-  for (;;) {
-    out = String.fromCharCode(65 + (n % 26)) + out;
-    if (n < 26) break;
-    n = Math.floor(n / 26) - 1;
-  }
-  return out;
-}
+export { columnName };
 
 /** One tab as csv, values not formulas, quoted the usual way. */
 export function tabCsv(tab: View["computed"]["tabs"][number]): string {
@@ -48,15 +39,25 @@ const FORMATS: (SheetFormat | null)[] = [null, "money", "pct", "int", "date", "t
 
 type Menu = { kind: "col"; col: number } | { kind: "row"; row: number } | { kind: "tab"; tab: number };
 
+/** One's own edits kept to go back over, at most this many. */
+const UNDO_DEPTH = 50;
+
 /**
  * The sheet page: tabs, a formula bar, the grid Hark computed (zero
  * tokens), the cells the agent changed since you last accepted marked
  * green with accept / undo above, and your own edits written straight
- * to the file: a cell on a double click; a column's letter opens its
- * menu (insert, remove, format), dragging the letter moves the column,
- * its edge resizes it; a row number opens the row menu; a tab is
- * renamed on a double click. Numbers are formatted in the window's
- * locale, in the column's format when it has one.
+ * to the file, the way a sheet is edited: a click selects, a drag or
+ * shift stretches the block, the keys walk the grid, typing starts the
+ * edit (F2 edits what is there), delete empties the block; copy, cut and
+ * paste trade text with any other sheet, and inside this one a copied
+ * formula moves its references and a cut block takes along whatever
+ * pointed at it; the square at the block's lower corner fills down or
+ * right, the one at its upper corner drags it elsewhere; ⌘Z goes back
+ * over your own edits. A column's letter opens its menu (insert,
+ * remove, format), dragging the letter moves the column, its edge
+ * resizes it; a row number opens the row menu; a tab is renamed on a
+ * double click. Numbers are formatted in the window's locale, in the
+ * column's format when it has one.
  */
 export default function SheetView({
   space,
@@ -68,32 +69,53 @@ export default function SheetView({
   space: string;
   id: string;
   onChanged?: () => void;
-  /** The selected cell, as a comment's anchor (fase 14.3). */
+  /** The selected cell or block, as a comment's anchor (fase 14.3). */
   onAnchor?: (a: CommentAnchor | null) => void;
-  /** Cells that carry an open comment: marked. */
+  /** Cells and blocks that carry an open comment: marked. */
   marks?: CommentAnchor[];
 }) {
   const [view, setView] = useState<View | null>(null);
   const [tab, setTab] = useState(0);
-  const [sel, setSel] = useState<{ row: number; col: number } | null>(null);
+  /** The active cell, where a selection started. */
+  const [sel, setSel] = useState<Pos | null>(null);
+  /** The other corner of the block, when it is more than the active cell. */
+  const [end, setEnd] = useState<Pos | null>(null);
   const [editing, setEditing] = useState<{ row: number; col: number; value: string } | null>(null);
   const [menu, setMenu] = useState<Menu | null>(null);
   const [renaming, setRenaming] = useState<{ tab: number; value: string } | null>(null);
   const [newTab, setNewTab] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  /** An edit the sheet refused: said in the bar, the grid stays. */
+  const [refused, setRefused] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
   const resize = useRef<{ col: number; startX: number; width: number; now: number } | null>(null);
   const [resizing, setResizing] = useState<{ col: number; width: number } | null>(null);
+  const wrap = useRef<HTMLDivElement | null>(null);
+  /** The block last copied or cut here, to know a paste of our own text. */
+  const clip = useRef<{ text: string; tab: number; block: Block; cut: boolean } | null>(null);
+  const [clipped, setClipped] = useState<{ tab: number; block: Block } | null>(null);
+  /** What a drag is doing: stretching the block, filling from it, or moving it. */
+  const drag = useRef<{ kind: "select" } | { kind: "fill"; to: Block | null } | { kind: "move"; grab: Pos; to: Pos | null } | null>(null);
+  const [filling, setFilling] = useState<Block | null>(null);
+  const [dropping, setDropping] = useState<Block | null>(null);
+  /** The file's text before each of one's own edits, and after each one undone. */
+  const undone = useRef<{ back: string[]; forth: string[]; expect: string | null }>({ back: [], forth: [], expect: null });
+  const [, setSteps] = useState(0);
+  const closing = useRef(false);
 
-  const load = useCallback(async () => {
+  const load = useCallback(async (): Promise<View | null> => {
     try {
-      setView(await ipc.sheetView(space, id));
+      const v = await ipc.sheetView(space, id);
+      setView(v);
       setError(null);
+      return v;
     } catch (err) {
       setError(String(err));
+      return null;
     }
   }, [space, id]);
   useEffect(() => {
+    undone.current = { back: [], forth: [], expect: null };
     void load();
   }, [load]);
 
@@ -102,15 +124,83 @@ export default function SheetView({
   const changedHere = (view?.changed ?? []).filter((c) => c.tab === tabIndex);
   const isChanged = (row: number, col: number) => changedHere.some((c) => c.row === row && c.col === col);
   const selected = sel && current ? current.cells[sel.row]?.[sel.col] : undefined;
+  const block: Block | null = sel ? rangeOf(sel, end ?? sel) : null;
+  const many = !!block && block.rows * block.cols > 1;
   useEffect(() => {
-    onAnchor?.(sel && current ? { kind: "cell", tab: tabIndex, row: sel.row, col: sel.col, tab_name: current.name } : null);
+    if (!block || !current) return onAnchor?.(null);
+    const at = { kind: "cell" as const, tab: tabIndex, row: block.row, col: block.col, tab_name: current.name };
+    onAnchor?.(many ? { ...at, rows: block.rows, cols: block.cols } : at);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [sel?.row, sel?.col, tabIndex]);
-  const marked = (r: number, c: number) => marks.some((m) => m.kind === "cell" && m.tab === tabIndex && m.row === r && m.col === c);
+  }, [block?.row, block?.col, block?.rows, block?.cols, tabIndex]);
+  const marked = (r: number, c: number) =>
+    marks.some((m) => m.kind === "cell" && m.tab === tabIndex && within({ row: m.row, col: m.col, rows: Math.max(1, m.rows ?? 1), cols: Math.max(1, m.cols ?? 1) }, r, c));
+  useEffect(() => {
+    // The active cell stays in sight while the keys walk.
+    wrap.current?.querySelector("td.sel")?.scrollIntoView?.({ block: "nearest", inline: "nearest" });
+  }, [sel?.row, sel?.col]);
+
+  /**
+   * One edit of one's own: the file's text from before it is kept, so
+   * ⌘Z can write it back. An edit that changed nothing is not a step.
+   */
+  async function own(act: () => Promise<unknown>) {
+    const before = view?.raw ?? null;
+    const u = undone.current;
+    // The file moved under us (the agent wrote): our steps are about a file that is gone.
+    if (u.expect != null && before !== u.expect) {
+      u.back = [];
+      u.forth = [];
+    }
+    try {
+      await act();
+      setRefused(null);
+    } catch (err) {
+      setRefused(String(err));
+      return;
+    }
+    const v = await load();
+    if (v && before != null && v.raw !== before) {
+      u.back.push(before);
+      if (u.back.length > UNDO_DEPTH) u.back.shift();
+      u.forth = [];
+    }
+    u.expect = v?.raw ?? null;
+    setSteps((n) => n + 1);
+    onChanged?.();
+  }
+  /** One step back over one's own edits, or forth again: the text of then, written as a new version. */
+  async function travel(back: boolean) {
+    const u = undone.current;
+    const [from, to] = back ? [u.back, u.forth] : [u.forth, u.back];
+    if (!from.length) return;
+    const fresh = await load();
+    if (!fresh || fresh.raw !== u.expect) {
+      u.back = [];
+      u.forth = [];
+      u.expect = fresh?.raw ?? null;
+      setSteps((n) => n + 1);
+      return;
+    }
+    const text = from.pop() as string;
+    try {
+      await ipc.artifactWrite(space, id, text);
+      await ipc.artifactAccept(space, id);
+      to.push(fresh.raw);
+      setRefused(null);
+    } catch (err) {
+      from.push(text);
+      setRefused(String(err));
+    }
+    const v = await load();
+    u.expect = v?.raw ?? null;
+    setSteps((n) => n + 1);
+    onChanged?.();
+  }
 
   async function accept() {
     await ipc.artifactAccept(space, id);
-    await load();
+    const v = await load();
+    undone.current.expect = v?.raw ?? null;
     onChanged?.();
   }
   async function undo() {
@@ -121,25 +211,155 @@ export default function SheetView({
     await load();
     onChanged?.();
   }
-  async function commit(at: CellRef, typed: string) {
+  /** The cell's edit ends: written when it changed, and the active cell goes where the key says. */
+  async function commit(at: CellRef, typed: string, then?: string) {
+    if (closing.current) return;
+    closing.current = true;
     setEditing(null);
-    try {
-      await ipc.sheetSetCell(space, id, at, typed);
-      await load();
-      onChanged?.();
-    } catch (err) {
-      setError(String(err));
+    wrap.current?.focus();
+    const was = current?.cells[at.row]?.[at.col]?.raw ?? "";
+    if (then && current) {
+      setSel(step({ row: at.row, col: at.col }, then, { rows: current.cells.length + 1, cols: current.columns.length }));
+      setEnd(null);
     }
+    if (typed.trim() === was.trim()) return;
+    await own(() => ipc.sheetSetCell(space, id, at, typed));
+  }
+  function startEdit(at: Pos, value: string) {
+    closing.current = false;
+    setEditing({ ...at, value });
   }
   async function edit(op: SheetOp) {
     setMenu(null);
-    try {
-      await ipc.sheetEdit(space, id, op);
-      await load();
-      onChanged?.();
-    } catch (err) {
-      setError(String(err));
+    // What was copied may no longer be where it was.
+    if (op.op !== "paste") {
+      clip.current = null;
+      setClipped(null);
     }
+    await own(() => ipc.sheetEdit(space, id, op));
+  }
+  function pick(at: Pos, stretch: boolean) {
+    if (stretch && sel) setEnd(at);
+    else {
+      setSel(at);
+      setEnd(null);
+    }
+  }
+
+  // A drag over the cells: stretching the block, filling from it or moving it.
+  function startDrag(what: NonNullable<typeof drag.current>) {
+    drag.current = what;
+    const up = () => {
+      window.removeEventListener("mouseup", up);
+      const d = drag.current;
+      drag.current = null;
+      setFilling(null);
+      setDropping(null);
+      if (!d || !block || !current) return;
+      if (d.kind === "fill" && d.to) {
+        void edit({ op: "paste", tab: tabIndex, row: block.row, col: block.col, cells: blockOf(current, block), from: [block.row, block.col], over: [d.to.rows, d.to.cols] });
+        setSel({ row: d.to.row, col: d.to.col });
+        setEnd({ row: d.to.row + d.to.rows - 1, col: d.to.col + d.to.cols - 1 });
+      }
+      if (d.kind === "move" && d.to && (d.to.row !== block.row || d.to.col !== block.col)) {
+        void edit({ op: "move_range", tab: tabIndex, row: block.row, col: block.col, rows: block.rows, cols: block.cols, to_row: d.to.row, to_col: d.to.col });
+        setSel(d.to);
+        setEnd({ row: d.to.row + block.rows - 1, col: d.to.col + block.cols - 1 });
+      }
+    };
+    window.addEventListener("mouseup", up);
+  }
+  function over(at: Pos) {
+    const d = drag.current;
+    if (!d || !block) return;
+    if (d.kind === "select") setEnd(at);
+    if (d.kind === "fill") {
+      d.to = fillTarget(block, at);
+      setFilling(d.to);
+    }
+    if (d.kind === "move") {
+      d.to = { row: Math.max(0, at.row - d.grab.row), col: Math.max(0, at.col - d.grab.col) };
+      setDropping({ ...d.to, rows: block.rows, cols: block.cols });
+    }
+  }
+
+  function onKey(e: React.KeyboardEvent) {
+    if (editing || !current) return;
+    const shape = { rows: current.cells.length + 1, cols: current.columns.length };
+    const mod = e.metaKey || e.ctrlKey;
+    const key = e.key;
+    if (mod && key.toLowerCase() === "z") {
+      e.preventDefault();
+      void travel(!e.shiftKey);
+      return;
+    }
+    if (mod && key.toLowerCase() === "y") {
+      e.preventDefault();
+      void travel(false);
+      return;
+    }
+    if (mod && key.toLowerCase() === "a") {
+      e.preventDefault();
+      setSel({ row: 0, col: 0 });
+      setEnd({ row: Math.max(0, shape.rows - 2), col: shape.cols - 1 });
+      return;
+    }
+    if (!sel || mod || e.altKey) return;
+    if (key.startsWith("Arrow") || key === "Home" || key === "End") {
+      e.preventDefault();
+      if (e.shiftKey) setEnd(step(end ?? sel, key, shape));
+      else pick(step(sel, key, shape), false);
+    } else if (key === "Tab" || key === "Enter") {
+      e.preventDefault();
+      pick(step(sel, e.shiftKey ? `Shift${key}` : key, shape), false);
+    } else if (key === "F2") {
+      e.preventDefault();
+      startEdit(sel, selected?.raw ?? "");
+    } else if ((key === "Delete" || key === "Backspace") && block) {
+      e.preventDefault();
+      void edit({ op: "clear", tab: tabIndex, row: block.row, col: block.col, rows: block.rows, cols: block.cols });
+    } else if (key === "Escape") {
+      setEnd(null);
+      clip.current = null;
+      setClipped(null);
+    } else if (key.length === 1) {
+      // A letter or a digit: the edit starts with it, over what was there.
+      e.preventDefault();
+      startEdit(sel, key);
+    }
+  }
+
+  // The clipboard: text out as lines of tabs; text in from anywhere, and
+  // our own text back as a copy that moves its formulas or a cut that moves.
+  function onCopy(e: React.ClipboardEvent, cut: boolean) {
+    if (editing || !block || !current) return;
+    e.preventDefault();
+    const text = clipBlock.write(blockOf(current, block));
+    e.clipboardData.setData("text/plain", text);
+    clip.current = { text, tab: tabIndex, block, cut };
+    setClipped({ tab: tabIndex, block });
+  }
+  function onPaste(e: React.ClipboardEvent) {
+    if (editing || !block || !current) return;
+    const text = e.clipboardData.getData("text/plain");
+    if (!text) return;
+    e.preventDefault();
+    const ours = clip.current && clip.current.text === text && clip.current.tab === tabIndex ? clip.current : null;
+    if (ours?.cut) {
+      clip.current = null;
+      setClipped(null);
+      void edit({ op: "move_range", tab: tabIndex, row: ours.block.row, col: ours.block.col, rows: ours.block.rows, cols: ours.block.cols, to_row: block.row, to_col: block.col });
+      setSel({ row: block.row, col: block.col });
+      setEnd({ row: block.row + ours.block.rows - 1, col: block.col + ours.block.cols - 1 });
+      return;
+    }
+    const cells = clipBlock.read(text);
+    if (!cells.length) return;
+    void edit({ op: "paste", tab: tabIndex, row: block.row, col: block.col, cells, from: ours ? [ours.block.row, ours.block.col] : null, over: many ? [block.rows, block.cols] : null });
+    const h = Math.max(cells.length, block.rows);
+    const w = Math.max(...cells.map((l) => l.length), block.cols);
+    setSel({ row: block.row, col: block.col });
+    setEnd(h * w > 1 ? { row: block.row + h - 1, col: block.col + w - 1 } : null);
   }
   async function copyCsv() {
     if (!current) return;
@@ -191,6 +411,10 @@ export default function SheetView({
   };
   const rows = current.cells.length;
 
+  const lines = [...current.cells, [] as Cell[]];
+  const here = clipped && clipped.tab === tabIndex ? clipped.block : null;
+  const sum = many && block ? rangeSum(current, block) : null;
+
   const editor = (r: number, c: number) => (
     <input
       autoFocus
@@ -198,9 +422,21 @@ export default function SheetView({
       className="sheet-input mono"
       value={editing?.value ?? ""}
       onChange={(e) => editing && setEditing({ ...editing, value: e.target.value })}
+      onMouseDown={(e) => e.stopPropagation()}
+      onClick={(e) => e.stopPropagation()}
+      onDoubleClick={(e) => e.stopPropagation()}
       onKeyDown={(e) => {
-        if (e.key === "Enter" && editing) void commit({ tab: tabIndex, row: r, col: c }, editing.value);
-        if (e.key === "Escape") setEditing(null);
+        e.stopPropagation();
+        if (!editing) return;
+        if (e.key === "Enter" || e.key === "Tab") {
+          e.preventDefault();
+          void commit({ tab: tabIndex, row: r, col: c }, editing.value, e.shiftKey ? `Shift${e.key}` : e.key);
+        }
+        if (e.key === "Escape") {
+          closing.current = true;
+          setEditing(null);
+          wrap.current?.focus();
+        }
       }}
       onBlur={() => editing && void commit({ tab: tabIndex, row: r, col: c }, editing.value)}
     />
@@ -247,7 +483,7 @@ export default function SheetView({
               key={tb.name}
               className={`sheet-tab ${i === tabIndex ? "on" : ""}`}
               title={t("sheet_rename_hint")}
-              onClick={() => { setTab(i); setSel(null); setEditing(null); setMenu(null); }}
+              onClick={() => { setTab(i); setSel(null); setEnd(null); setEditing(null); setMenu(null); }}
               onDoubleClick={() => setRenaming({ tab: i, value: tb.name })}
               onContextMenu={(e) => { e.preventDefault(); setTab(i); setMenu({ kind: "tab", tab: i }); }}
             >
@@ -283,6 +519,12 @@ export default function SheetView({
           </button>
         )}
         <span className="sheet-tabs-acts">
+          <button className="pill-btn sheet-undo" disabled={!undone.current.back.length} onClick={() => void travel(true)} title={t("sheet_back_hint")} aria-label={t("sheet_back")}>
+            <Undo2 size={11} />
+          </button>
+          <button className="pill-btn sheet-redo" disabled={!undone.current.forth.length} onClick={() => void travel(false)} title={t("sheet_forth_hint")} aria-label={t("sheet_forth")}>
+            <Redo2 size={11} />
+          </button>
           <button className="pill-btn" onClick={() => void copyCsv()} title={t("sheet_copy_csv_hint")}>
             <Copy size={11} /> {copied ? t("share_copied") : t("sheet_copy_csv")}
           </button>
@@ -292,11 +534,16 @@ export default function SheetView({
         </span>
       </div>
       <div className="sheet-bar">
-        <span className="mono sheet-ref">{sel ? `${columnName(sel.col)}${sel.row + 2}` : ""}</span>
+        <span className="mono sheet-ref">{block ? rangeName(block) : ""}</span>
         <span className={`mono sheet-formula ${selected?.formula ? "f" : ""}`}>{selected?.raw ?? ""}</span>
-        <span className="dim sheet-bar-hint" title={t("sheet_col_menu_hint")}>{t("sheet_formula_hint")}</span>
+        {sum && sum.count > 0 && <span className="mono sheet-sum">{t("sheet_sum", { n: sum.sum.toLocaleString(undefined, { maximumFractionDigits: 2 }) })}</span>}
+        {refused ? (
+          <span className="sheet-refused" role="alert">{t("sheet_refused", { e: refused })}</span>
+        ) : (
+          <span className="dim sheet-bar-hint" title={t("sheet_col_menu_hint")}>{t("sheet_formula_hint")}</span>
+        )}
       </div>
-      <div className="sheet-grid-wrap">
+      <div className="sheet-grid-wrap" ref={wrap} tabIndex={0} onKeyDown={onKey} onCopy={(e) => onCopy(e, false)} onCut={(e) => onCopy(e, true)} onPaste={onPaste}>
         <table className="sheet-grid">
           <thead>
             <tr>
@@ -343,9 +590,9 @@ export default function SheetView({
             </tr>
           </thead>
           <tbody>
-            {current.cells.map((row, r) => (
-              <tr key={r}>
-                <th className={`rh ${menu?.kind === "row" && menu.row === r ? "on" : ""}`} onClick={(e) => { e.stopPropagation(); setMenu(menu?.kind === "row" && menu.row === r ? null : { kind: "row", row: r }); }}>
+            {lines.map((row, r) => (
+              <tr key={r} className={r === rows ? "sheet-add" : undefined}>
+                <th className={`rh ${menu?.kind === "row" && menu.row === r ? "on" : ""}`} onClick={(e) => { if (r === rows) return; e.stopPropagation(); setMenu(menu?.kind === "row" && menu.row === r ? null : { kind: "row", row: r }); }}>
                   {r + 2}
                   {menu?.kind === "row" && menu.row === r && (
                     <div className="sheet-menu" onClick={(e) => e.stopPropagation()}>
@@ -359,29 +606,63 @@ export default function SheetView({
                   const cell = row[c] ?? { raw: "", text: "", formula: false };
                   const on = sel?.row === r && sel?.col === c;
                   const edit_ = editing?.row === r && editing?.col === c;
+                  const inside = many && within(block, r, c);
+                  const last = !!block && r === block.row + block.rows - 1 && c === block.col + block.cols - 1;
+                  const first = !!block && r === block.row && c === block.col;
+                  const cls = [
+                    cell.number != null ? "num" : "",
+                    cell.formula ? "f" : "",
+                    isChanged(r, c) ? "changed" : "",
+                    on ? "sel" : "",
+                    inside ? "in" : "",
+                    inside && block && r === block.row ? "et" : "",
+                    inside && block && r === block.row + block.rows - 1 ? "eb" : "",
+                    inside && block && c === block.col ? "el" : "",
+                    inside && block && c === block.col + block.cols - 1 ? "er" : "",
+                    cell.error ? "err" : "",
+                    edit_ ? "editing" : "",
+                    marked(r, c) ? "cm" : "",
+                    within(here, r, c) ? "clipped" : "",
+                    filling && within(filling, r, c) && !within(block, r, c) ? "filling" : "",
+                    within(dropping, r, c) ? "dropping" : "",
+                  ].filter(Boolean).join(" ");
                   return (
                     <td
                       key={c}
-                      className={`${cell.number != null ? "num" : ""} ${cell.formula ? "f" : ""} ${isChanged(r, c) ? "changed" : ""} ${on ? "sel" : ""} ${cell.error ? "err" : ""} ${edit_ ? "editing" : ""} ${marked(r, c) ? "cm" : ""}`}
+                      className={cls}
                       style={colStyle(c)}
                       title={cell.error ?? (cell.formula ? cell.raw : undefined)}
-                      onClick={() => setSel({ row: r, col: c })}
-                      onDoubleClick={() => setEditing({ row: r, col: c, value: cell.raw })}
+                      onMouseDown={(e) => {
+                        if (e.button !== 0 || edit_) return;
+                        pick({ row: r, col: c }, e.shiftKey);
+                        startDrag({ kind: "select" });
+                      }}
+                      onMouseEnter={() => over({ row: r, col: c })}
+                      onClick={(e) => !edit_ && pick({ row: r, col: c }, e.shiftKey)}
+                      onDoubleClick={() => startEdit({ row: r, col: c }, cell.raw)}
                     >
                       {edit_ ? editor(r, c) : shown(cell, formatOf(c))}
+                      {first && !edit_ && !editing && (
+                        <span
+                          className="sheet-grip"
+                          title={t("sheet_grip_hint")}
+                          onMouseDown={(e) => { if (e.button !== 0) return; e.preventDefault(); e.stopPropagation(); startDrag({ kind: "move", grab: { row: 0, col: 0 }, to: null }); }}
+                          onClick={(e) => e.stopPropagation()}
+                        />
+                      )}
+                      {last && !edit_ && !editing && (
+                        <span
+                          className="sheet-fill"
+                          title={t("sheet_fill_hint")}
+                          onMouseDown={(e) => { if (e.button !== 0) return; e.preventDefault(); e.stopPropagation(); startDrag({ kind: "fill", to: null }); }}
+                          onClick={(e) => e.stopPropagation()}
+                        />
+                      )}
                     </td>
                   );
                 })}
               </tr>
             ))}
-            <tr className="sheet-add">
-              <th className="rh">{rows + 2}</th>
-              {current.columns.map((_, c) => (
-                <td key={c} className={`empty ${editing?.row === rows && editing.col === c ? "editing" : ""}`} style={colStyle(c)} onDoubleClick={() => setEditing({ row: rows, col: c, value: "" })}>
-                  {editing?.row === rows && editing.col === c ? editor(rows, c) : null}
-                </td>
-              ))}
-            </tr>
           </tbody>
         </table>
       </div>

@@ -9,6 +9,9 @@ const calls = vi.hoisted(() => ({
   setCell: vi.fn(async () => undefined),
   edit: vi.fn(async () => undefined),
   clipboard: vi.fn(async () => undefined),
+  write: vi.fn(async () => undefined),
+  // The file's text as the window last read it: an edit changes it.
+  file: { n: 0 },
 }));
 
 const view: View = {
@@ -35,9 +38,10 @@ const view: View = {
 };
 
 vi.mock("../lib/ipc", () => ({
-  sheetView: async () => view,
-  sheetSetCell: calls.setCell,
-  sheetEdit: calls.edit,
+  sheetView: async () => ({ ...view, raw: `{"n":${calls.file.n}}` }),
+  sheetSetCell: async (...a: unknown[]) => { calls.file.n += 1; return (calls.setCell as (...x: unknown[]) => Promise<undefined>)(...a); },
+  sheetEdit: async (...a: unknown[]) => { calls.file.n += 1; return (calls.edit as (...x: unknown[]) => Promise<undefined>)(...a); },
+  artifactWrite: async (...a: unknown[]) => { calls.file.n += 1; return (calls.write as (...x: unknown[]) => Promise<undefined>)(...a); },
   artifactAccept: calls.accept,
   artifactRestore: calls.restore,
   artifactVersions: async () => [{ at: "2026-11-10T10:00:00Z", bytes: 400 }, { at: "2026-11-10T10:05:00Z", bytes: 420 }],
@@ -47,7 +51,18 @@ import SheetView from "./SheetView";
 import { t } from "../lib/i18n";
 
 Object.assign(navigator, { clipboard: { writeText: calls.clipboard } });
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  calls.edit.mockClear();
+  calls.setCell.mockClear();
+  calls.write.mockClear();
+  calls.accept.mockClear();
+  calls.file.n = 0;
+});
+
+/** The grid as the keys and the clipboard reach it. */
+const gridOf = (container: HTMLElement) => container.querySelector(".sheet-grid-wrap") as HTMLElement;
+const refOf = (container: HTMLElement) => (container.querySelector(".sheet-ref") as HTMLElement).textContent;
 
 describe("the sheet viewer", () => {
   it("shows the computed values, marks the agent's changes and names a cell's error", async () => {
@@ -129,5 +144,153 @@ describe("the sheet viewer", () => {
     fireEvent.change(name, { target: { value: "Notas" } });
     fireEvent.keyDown(name, { key: "Enter" });
     await waitFor(() => expect(calls.edit).toHaveBeenCalledWith("tulipa", "custos", { op: "add_tab", name: "Notas" }));
+  });
+
+  it("the keys walk the grid, shift stretches the block and the bar adds it up", async () => {
+    const { findByText, getByText, container } = render(<SheetView space="tulipa" id="custos" />);
+    await findByText("424.36");
+    fireEvent.click(getByText("424.36"));
+    expect(refOf(container)).toBe("B3");
+    const grid = gridOf(container);
+    fireEvent.keyDown(grid, { key: "ArrowUp" });
+    expect(refOf(container)).toBe("B2");
+    fireEvent.keyDown(grid, { key: "ArrowDown", shiftKey: true });
+    expect(refOf(container)).toBe("B2:B3");
+    expect(container.querySelector(".sheet-sum")!.textContent).toBe(t("sheet_sum", { n: (836.36).toLocaleString(undefined, { maximumFractionDigits: 2 }) }));
+    expect(container.querySelectorAll("td.in").length).toBe(2);
+    // Tab leaves the block for the next cell, wrapping to the next line.
+    fireEvent.keyDown(grid, { key: "Tab" });
+    expect(refOf(container)).toBe("A3");
+    fireEvent.keyDown(grid, { key: "Enter" });
+    expect(refOf(container)).toBe("A4");
+  });
+
+  it("typing starts the edit with what was typed, and enter writes it and goes down", async () => {
+    const { findByText, getByText, getByDisplayValue, container } = render(<SheetView space="tulipa" id="custos" />);
+    await findByText("424.36");
+    fireEvent.click(getByText("412.00"));
+    fireEvent.keyDown(gridOf(container), { key: "9" });
+    const input = getByDisplayValue("9") as HTMLInputElement;
+    fireEvent.change(input, { target: { value: "95" } });
+    fireEvent.keyDown(input, { key: "Enter" });
+    await waitFor(() => expect(calls.setCell).toHaveBeenCalledWith("tulipa", "custos", { tab: 0, row: 0, col: 1 }, "95"));
+    await waitFor(() => expect(refOf(container)).toBe("B3"));
+    // F2 edits what the cell holds, in place.
+    fireEvent.keyDown(gridOf(container), { key: "F2" });
+    expect(getByDisplayValue("=B2*1.03")).toBeTruthy();
+  });
+
+  it("delete empties the block in one edit", async () => {
+    const { findByText, getByText, container } = render(<SheetView space="tulipa" id="custos" />);
+    await findByText("424.36");
+    fireEvent.click(getByText("set/26"));
+    fireEvent.click(getByText("424.36"), { shiftKey: true });
+    expect(refOf(container)).toBe("A2:B3");
+    fireEvent.keyDown(gridOf(container), { key: "Delete" });
+    await waitFor(() => expect(calls.edit).toHaveBeenCalledWith("tulipa", "custos", { op: "clear", tab: 0, row: 0, col: 0, rows: 2, cols: 2 }));
+  });
+
+  it("a block copied here is pasted with its formulas moved, and text from outside as it came", async () => {
+    const { findByText, getByText, container } = render(<SheetView space="tulipa" id="custos" />);
+    await findByText("424.36");
+    const grid = gridOf(container);
+    let held = "";
+    const clipboardData = { setData: (_: string, text: string) => { held = text; }, getData: () => held };
+    fireEvent.click(getByText("424.36"));
+    fireEvent.copy(grid, { clipboardData });
+    expect(held).toBe("=B2*1.03");
+    fireEvent.keyDown(grid, { key: "ArrowDown" });
+    fireEvent.paste(grid, { clipboardData });
+    await waitFor(() => expect(calls.edit).toHaveBeenCalledWith("tulipa", "custos", { op: "paste", tab: 0, row: 2, col: 1, cells: [["=B2*1.03"]], from: [1, 1], over: null }));
+    // Two lines of two cells written somewhere else.
+    held = "1\t2\r\n3\t4\r\n";
+    fireEvent.click(getByText("set/26"));
+    fireEvent.paste(grid, { clipboardData });
+    await waitFor(() => expect(calls.edit).toHaveBeenCalledWith("tulipa", "custos", { op: "paste", tab: 0, row: 0, col: 0, cells: [["1", "2"], ["3", "4"]], from: null, over: null }));
+  });
+
+  it("one cell pasted over a block fills the block", async () => {
+    const { findByText, getByText, container } = render(<SheetView space="tulipa" id="custos" />);
+    await findByText("424.36");
+    const grid = gridOf(container);
+    let held = "";
+    const clipboardData = { setData: (_: string, text: string) => { held = text; }, getData: () => held };
+    fireEvent.click(getByText("424.36"));
+    fireEvent.copy(grid, { clipboardData });
+    fireEvent.click(getByText("set/26"));
+    fireEvent.click(getByText("erro"), { shiftKey: true });
+    fireEvent.paste(grid, { clipboardData });
+    await waitFor(() => expect(calls.edit).toHaveBeenCalledWith("tulipa", "custos", { op: "paste", tab: 0, row: 0, col: 0, cells: [["=B2*1.03"]], from: [1, 1], over: [3, 1] }));
+  });
+
+  it("a block cut here and pasted is moved, with what pointed at it", async () => {
+    const { findByText, getByText, container } = render(<SheetView space="tulipa" id="custos" />);
+    await findByText("424.36");
+    const grid = gridOf(container);
+    let held = "";
+    const clipboardData = { setData: (_: string, text: string) => { held = text; }, getData: () => held };
+    fireEvent.click(getByText("set/26"));
+    fireEvent.click(getByText("out/26"), { shiftKey: true });
+    fireEvent.cut(grid, { clipboardData });
+    expect(held).toBe("set/26\nout/26");
+    expect(calls.edit).not.toHaveBeenCalled();
+    fireEvent.click(getByText("erro"));
+    fireEvent.paste(grid, { clipboardData });
+    await waitFor(() => expect(calls.edit).toHaveBeenCalledWith("tulipa", "custos", { op: "move_range", tab: 0, row: 0, col: 0, rows: 2, cols: 1, to_row: 2, to_col: 0 }));
+  });
+
+  it("the handle at the corner fills down to where it is let go", async () => {
+    const { findByText, getByText, container } = render(<SheetView space="tulipa" id="custos" />);
+    await findByText("424.36");
+    fireEvent.click(getByText("424.36"));
+    fireEvent.mouseDown(container.querySelector(".sheet-fill") as HTMLElement, { button: 0 });
+    fireEvent.mouseEnter(getByText("#NOME?").closest("td") as HTMLElement);
+    expect(container.querySelectorAll("td.filling").length).toBe(1);
+    fireEvent.mouseUp(window);
+    await waitFor(() => expect(calls.edit).toHaveBeenCalledWith("tulipa", "custos", { op: "paste", tab: 0, row: 1, col: 1, cells: [["=B2*1.03"]], from: [1, 1], over: [2, 1] }));
+  });
+
+  it("the grip at the other corner drags the block to another place", async () => {
+    const { findByText, getByText, container } = render(<SheetView space="tulipa" id="custos" />);
+    await findByText("424.36");
+    fireEvent.click(getByText("set/26"));
+    fireEvent.click(getByText("out/26"), { shiftKey: true });
+    fireEvent.mouseDown(container.querySelector(".sheet-grip") as HTMLElement, { button: 0 });
+    fireEvent.mouseEnter(getByText("424.36").closest("td") as HTMLElement);
+    fireEvent.mouseUp(window);
+    await waitFor(() => expect(calls.edit).toHaveBeenCalledWith("tulipa", "custos", { op: "move_range", tab: 0, row: 0, col: 0, rows: 2, cols: 1, to_row: 1, to_col: 1 }));
+  });
+
+  it("undo writes back what the file held before one's own edit, and redo what it held after", async () => {
+    const { findByText, getByText, container } = render(<SheetView space="tulipa" id="custos" />);
+    await findByText("424.36");
+    const grid = gridOf(container);
+    // Nothing of one's own yet: the key does nothing.
+    fireEvent.keyDown(grid, { key: "z", metaKey: true });
+    fireEvent.click(getByText("set/26"));
+    fireEvent.keyDown(grid, { key: "Delete" });
+    await waitFor(() => expect(calls.edit).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(container.querySelector(".sheet-undo")!.hasAttribute("disabled")).toBe(false));
+    expect(calls.write).not.toHaveBeenCalled();
+    fireEvent.keyDown(grid, { key: "z", metaKey: true });
+    await waitFor(() => expect(calls.write).toHaveBeenCalledWith("tulipa", "custos", '{"n":0}'));
+    await waitFor(() => expect(calls.accept).toHaveBeenCalled());
+    await waitFor(() => expect(container.querySelector(".sheet-redo")!.hasAttribute("disabled")).toBe(false));
+    fireEvent.keyDown(grid, { key: "z", metaKey: true, shiftKey: true });
+    await waitFor(() => expect(calls.write).toHaveBeenCalledWith("tulipa", "custos", '{"n":1}'));
+  });
+
+  it("a block is what a comment points at, and a commented block is marked whole", async () => {
+    const onAnchor = vi.fn();
+    const { findByText, getByText } = render(
+      <SheetView space="tulipa" id="custos" onAnchor={onAnchor} marks={[{ kind: "cell", tab: 0, row: 0, col: 0, rows: 2, cols: 2 }]} />,
+    );
+    await findByText("424.36");
+    expect(getByText("424.36").closest("td")!.className).toContain("cm");
+    expect(getByText("erro").closest("td")!.className).not.toContain("cm");
+    fireEvent.click(getByText("set/26"));
+    expect(onAnchor).toHaveBeenLastCalledWith({ kind: "cell", tab: 0, row: 0, col: 0, tab_name: "Mensal" });
+    fireEvent.click(getByText("424.36"), { shiftKey: true });
+    expect(onAnchor).toHaveBeenLastCalledWith({ kind: "cell", tab: 0, row: 0, col: 0, tab_name: "Mensal", rows: 2, cols: 2 });
   });
 });

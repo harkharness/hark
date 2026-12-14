@@ -453,6 +453,77 @@ const never = <T,>() => new Promise<T>(() => {});
 type Args = Record<string, unknown> | undefined;
 /** Comments by page: a design opens with two on its pieces, one of them
  *  on a piece the page no longer has (drawn where it was). */
+/**
+ * The demo's sheet, kept while the page is open so the gestures of the
+ * grid can be seen: a cell typed, a block pasted, cleared or moved, and
+ * one's own edit undone. The demo does not compute: a formula written
+ * here shows as its text.
+ */
+const demoSheet: { view: SheetView } = { view: {
+    computed: {
+      title: "Infra costs by month",
+      tabs: [
+        {
+          name: "Monthly",
+          columns: ["month", "infra", "db", "total"],
+          cells: [
+            [{ raw: "sep/26", text: "sep/26", formula: false }, { raw: "412", text: "412", formula: false, number: 412 }, { raw: "96", text: "96", formula: false, number: 96 }, { raw: "=B2+C2", text: "508", formula: true, number: 508 }],
+            [{ raw: "oct/26", text: "oct/26", formula: false }, { raw: "438", text: "438", formula: false, number: 438 }, { raw: "101", text: "101", formula: false, number: 101 }, { raw: "=B3+C3", text: "539", formula: true, number: 539 }],
+            [{ raw: "nov/26", text: "nov/26", formula: false }, { raw: "=B3*1.03", text: "451.14", formula: true, number: 451.14 }, { raw: "=ARRED(C3*1.03;0)", text: "104", formula: true, number: 104 }, { raw: "=B4+C4", text: "555.14", formula: true, number: 555.14 }],
+            [{ raw: "average", text: "average", formula: false }, { raw: "=MÉDIA(B2:B4)", text: "433.71", formula: true, number: 433.71 }, { raw: "=MÉDIA(C2:C4)", text: "100.33", formula: true, number: 100.33 }, { raw: "=FOO(D2)", text: "#NOME?", formula: true, error: "#NOME?" }],
+          ],
+        },
+        { name: "By service", columns: ["service", "usd"], cells: [[{ raw: "api", text: "api", formula: false }, { raw: "260", text: "260", formula: false, number: 260 }]] },
+      ],
+    },
+    changed: [{ tab: 0, row: 2, col: 0 }, { tab: 0, row: 2, col: 1 }, { tab: 0, row: 2, col: 2 }, { tab: 0, row: 2, col: 3 }],
+    versions: 2,
+    raw: "{}",
+  } };
+demoSheet.view.raw = JSON.stringify(demoSheet.view.computed);
+type DemoCell = SheetView["computed"]["tabs"][number]["cells"][number][number];
+const demoCell = (typed: string): DemoCell => {
+  const raw = typed.trim();
+  const n = Number(raw.replace(",", "."));
+  if (raw !== "" && !raw.startsWith("=") && Number.isFinite(n)) return { raw, text: raw, formula: false, number: n };
+  return { raw, text: raw, formula: raw.startsWith("=") };
+};
+function demoSheetPut(tab: number, row: number, col: number, cell: DemoCell) {
+  const t = demoSheet.view.computed.tabs[tab];
+  if (!t) return;
+  while (t.columns.length <= col) t.columns.push(String.fromCharCode(65 + t.columns.length));
+  while (t.cells.length <= row) t.cells.push([]);
+  for (const line of t.cells) while (line.length < t.columns.length) line.push(demoCell(""));
+  t.cells[row][col] = cell;
+}
+function demoSheetEdit(op: Record<string, unknown>) {
+  const n = (k: string) => Number(op[k] ?? 0);
+  const t = demoSheet.view.computed.tabs[n("tab")];
+  if (!t) return;
+  if (op.op === "cell") demoSheetPut(n("tab"), n("row"), n("col"), demoCell(String(op.typed ?? "")));
+  if (op.op === "clear") {
+    for (let r = n("row"); r < n("row") + n("rows"); r++) for (let c = n("col"); c < n("col") + n("cols"); c++) if (t.cells[r]?.[c]) t.cells[r][c] = demoCell("");
+  }
+  if (op.op === "paste") {
+    const cells = op.cells as string[][];
+    const [h, w] = [cells.length, Math.max(...cells.map((l) => l.length))];
+    const [rows, cols] = (op.over as [number, number] | null) ?? [h, w];
+    for (let i = 0; i < Math.max(rows, h); i++) for (let j = 0; j < Math.max(cols, w); j++) demoSheetPut(n("tab"), n("row") + i, n("col") + j, demoCell(cells[i % h][j % w] ?? ""));
+  }
+  if (op.op === "move_range") {
+    const lifted: DemoCell[][] = [];
+    for (let i = 0; i < n("rows"); i++) {
+      lifted.push([]);
+      for (let j = 0; j < n("cols"); j++) {
+        lifted[i].push(t.cells[n("row") + i]?.[n("col") + j] ?? demoCell(""));
+        if (t.cells[n("row") + i]?.[n("col") + j]) t.cells[n("row") + i][n("col") + j] = demoCell("");
+      }
+    }
+    lifted.forEach((line, i) => line.forEach((cell, j) => demoSheetPut(n("tab"), n("to_row") + i, n("to_col") + j, cell)));
+  }
+  demoSheet.view = { ...demoSheet.view, changed: [], versions: demoSheet.view.versions + 1, raw: JSON.stringify(demoSheet.view.computed) };
+}
+
 const demoComments: Record<string, { id: string; at: string; text: string; anchor: unknown; resolved: boolean }[]> = {
   "keys-screens": [
     { id: "c1", at: "2026-11-12T16:20:00Z", text: "@hark call it \"Rotate key\", the same words as the next screen", anchor: { kind: "element", path: ["Keys", "Rotate button"], text: "Rotate now", html: '<span class="btn" data-part="Rotate button">', x: 72, y: 294, w: 117, h: 42, slide: 0, board: "Keys" }, resolved: false },
@@ -542,7 +613,11 @@ const C: Record<string, (a: Args) => unknown> = {
   },
   artifact_cites: () => null,
   artifact_from_brief: () => TREES["webhook-api"].nodes[0],
-  artifact_write: () => undefined,
+  artifact_write: (a) => {
+    // One's own edit of the demo sheet undone: its text of then, back.
+    const text = String(a?.text ?? "");
+    if (text.startsWith('{"title":"Infra costs by month"')) demoSheet.view = { ...demoSheet.view, computed: JSON.parse(text), raw: text };
+  },
   artifact_comments: (a) => demoComments[String(a?.id ?? "")] ?? [
     { id: "c1", at: "2026-11-10T18:40:00Z", text: "@hark the legacy row already migrated: drop it", anchor: { kind: "cell", tab: 0, row: 2, col: 0, tab_name: "Monthly" }, resolved: false, sent: { at: "2026-11-10T18:40:30Z", task: "Billing endpoint v2" }, answered_at: "2026-11-10T18:42:00Z" },
     { id: "c2", at: "2026-11-10T19:02:00Z", text: "check the october number against the invoice", anchor: { kind: "page" }, resolved: false },
@@ -563,29 +638,9 @@ const C: Record<string, (a: Args) => unknown> = {
   artifact_versions: () => [{ at: ago(60), bytes: 420 }, { at: ago(25), bytes: 468 }],
   artifact_accept: () => undefined,
   artifact_restore: () => undefined,
-  sheet_view: (): SheetView => ({
-    computed: {
-      title: "Infra costs by month",
-      tabs: [
-        {
-          name: "Monthly",
-          columns: ["month", "infra", "db", "total"],
-          cells: [
-            [{ raw: "sep/26", text: "sep/26", formula: false }, { raw: "412", text: "412", formula: false, number: 412 }, { raw: "96", text: "96", formula: false, number: 96 }, { raw: "=B2+C2", text: "508", formula: true, number: 508 }],
-            [{ raw: "oct/26", text: "oct/26", formula: false }, { raw: "438", text: "438", formula: false, number: 438 }, { raw: "101", text: "101", formula: false, number: 101 }, { raw: "=B3+C3", text: "539", formula: true, number: 539 }],
-            [{ raw: "nov/26", text: "nov/26", formula: false }, { raw: "=B3*1.03", text: "451.14", formula: true, number: 451.14 }, { raw: "=ARRED(C3*1.03;0)", text: "104", formula: true, number: 104 }, { raw: "=B4+C4", text: "555.14", formula: true, number: 555.14 }],
-            [{ raw: "average", text: "average", formula: false }, { raw: "=MÉDIA(B2:B4)", text: "433.71", formula: true, number: 433.71 }, { raw: "=MÉDIA(C2:C4)", text: "100.33", formula: true, number: 100.33 }, { raw: "=FOO(D2)", text: "#NOME?", formula: true, error: "#NOME?" }],
-          ],
-        },
-        { name: "By service", columns: ["service", "usd"], cells: [[{ raw: "api", text: "api", formula: false }, { raw: "260", text: "260", formula: false, number: 260 }]] },
-      ],
-    },
-    changed: [{ tab: 0, row: 2, col: 0 }, { tab: 0, row: 2, col: 1 }, { tab: 0, row: 2, col: 2 }, { tab: 0, row: 2, col: 3 }],
-    versions: 2,
-    raw: "{}",
-  }),
-  sheet_set_cell: () => undefined,
-  sheet_edit: () => undefined,
+  sheet_view: (): SheetView => demoSheet.view,
+  sheet_set_cell: (a) => demoSheetEdit({ op: "cell", ...(a ?? {}) }),
+  sheet_edit: (a) => demoSheetEdit((a?.op ?? {}) as Record<string, unknown>),
   dash_view: (): DashView => ({
     title: "Dashboard: webhook usage",
     refresh: "hourly",

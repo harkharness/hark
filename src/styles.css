@@ -3671,6 +3671,31 @@ html.demo .side-drag::before {
 .cm-badge.ok { color: var(--ok); }
 .cm-item-acts { display: flex; gap: 6px; margin-top: 2px; }
 .sheet-grid td.cm { box-shadow: inset 3px 0 0 var(--accent); }
+/* ---- the sheet edited as a sheet (rodada de artefatos, fase 5): the block, its two corners, the clipboard ---- */
+.sheet-grid-wrap { outline: none; }
+.sheet-grid-wrap:focus-visible { border-color: color-mix(in srgb, var(--accent) 55%, var(--border-strong)); }
+.sheet-grid td { position: relative; user-select: none; -webkit-user-select: none; cursor: cell; }
+/* The block is tinted and outlined: each cell on an edge draws its side. */
+.sheet-grid td.in { --et: 0px; --er: 0px; --eb: 0px; --el: 0px; --edge: color-mix(in srgb, var(--accent) 70%, transparent); background: color-mix(in srgb, var(--accent) 13%, transparent); box-shadow: inset 0 var(--et) 0 0 var(--edge), inset calc(-1 * var(--er)) 0 0 0 var(--edge), inset 0 calc(-1 * var(--eb)) 0 0 var(--edge), inset var(--el) 0 0 0 var(--edge); }
+.sheet-grid td.in.et { --et: 1.5px; }
+.sheet-grid td.in.er { --er: 1.5px; }
+.sheet-grid td.in.eb { --eb: 1.5px; }
+.sheet-grid td.in.el { --el: 1.5px; }
+.sheet-grid td.in.changed { background: color-mix(in srgb, var(--ok) 14%, color-mix(in srgb, var(--accent) 13%, transparent)); }
+.sheet-grid td.sel { background: color-mix(in srgb, var(--accent) 5%, transparent); box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--accent) 75%, transparent); }
+.sheet-grid td.cm.sel { box-shadow: inset 3px 0 0 var(--accent), inset 0 0 0 1.5px color-mix(in srgb, var(--accent) 75%, transparent); }
+.sheet-grid td.clipped { outline: 1px dashed color-mix(in srgb, var(--accent) 80%, transparent); outline-offset: -1px; }
+.sheet-grid td.filling { background: color-mix(in srgb, var(--accent) 6%, transparent); outline: 1px dashed color-mix(in srgb, var(--accent) 55%, transparent); outline-offset: -1px; }
+.sheet-grid td.dropping { background: color-mix(in srgb, var(--warn, #e0af68) 12%, transparent); outline: 1px dashed color-mix(in srgb, var(--warn, #e0af68) 70%, transparent); outline-offset: -1px; }
+.sheet-grid tr.sheet-add td.sel, .sheet-grid tr.sheet-add td.editing { color: var(--text); }
+.sheet-fill, .sheet-grip { position: absolute; width: 7px; height: 7px; background: var(--accent); border: 1px solid var(--bg-deep); box-sizing: border-box; z-index: 1; }
+.sheet-fill { right: 0; bottom: 0; cursor: crosshair; }
+.sheet-grip { left: 0; top: 0; border-radius: 50%; cursor: move; opacity: .75; }
+.sheet-grip:hover, .sheet-fill:hover { opacity: 1; transform: scale(1.25); }
+.sheet-ref { width: auto; min-width: 44px; white-space: nowrap; }
+.sheet-sum { color: var(--dim); font-size: 11.5px; white-space: nowrap; padding-left: 10px; border-left: 1px solid var(--border); }
+.sheet-refused { margin-left: auto; color: var(--err); font-size: 11.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sheet-tabs-acts .pill-btn:disabled { opacity: .35; cursor: default; }
 .board-note.cm::after { content: ""; position: absolute; left: -5px; top: -5px; width: 10px; height: 10px; border-radius: 50%; background: var(--accent); }
 .dash-panel.cm { box-shadow: inset 3px 0 0 var(--accent); }
 .dash-panel.picked { outline: 1px solid var(--accent); }

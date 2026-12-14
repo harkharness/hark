@@ -317,8 +317,17 @@ people is a JSON merge conflict like any other.
   computed here with a small engine (SOMA/SUM, MÉDIA/AVERAGE, MÍN, MÁX,
   CONT.SE, SOMA.SE, SE/IF, ARRED, HOJE…), zero tokens. An error the
   engine cannot resolve is named in the cell (`#NOME?`, `#CICLO!`,
-  `#DIV/0!`). Double-click edits a cell and writes the file; the open tab
-  copies as csv with values. The grid is yours to shape: a column's
+  `#DIV/0!`). It is edited the way a sheet is: a click selects a cell, a
+  drag or Shift stretches the block, the arrows, Tab and Enter walk the
+  grid, typing starts the edit (F2 edits what is there) and Delete empties
+  the block; the bar names the block and adds up its numbers. Copy, cut
+  and paste trade text with any other sheet; inside this one a copied
+  formula moves its references (a `$` pins a part: `$B$2`), a cut block
+  takes along whatever pointed at it, and one cell pasted over a block
+  fills it. The square at the block's lower corner fills down or right,
+  the dot at its upper corner drags the block elsewhere. ⌘Z undoes your
+  own last edit and ⇧⌘Z redoes it; every edit is still a version. The
+  open tab copies as csv with values. The grid is yours to shape: a column's
   letter opens its menu (insert, remove, a format: money, percent,
   integer, date, text), dragging the letter moves the column, its edge
   resizes it; a row number inserts or removes rows; a tab renames on a

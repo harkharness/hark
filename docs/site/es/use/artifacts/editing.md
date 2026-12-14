@@ -5,7 +5,7 @@ sidebar:
   order: 2
 banner:
   content: "<b>Hark está en desarrollo.</b> La mayor parte de las pruebas hasta ahora se hizo con el CLI de Claude Code en macOS. ¿Usas otro agente u otro sistema? <a href=\"/docs/es/build/testing-other-agents-and-oss/\">Ayúdanos a probarlo.</a>"
-source_hash: 10e8cc9f6553
+source_hash: 182ba61dd97d
 ---
 
 Cada página es de la persona para editarla, y cada edición tuya es una versión que la página acepta en el acto: tus propias ediciones nunca son algo que revisar.
@@ -16,7 +16,7 @@ Una página guarda las versiones que viste: la primera apertura toma la línea b
 
 ## Una hoja de cálculo
 
-La cuadrícula propia de Hark: pestañas, una barra de fórmulas, los valores calculados aquí con un motor pequeño (`SUM`, `AVERAGE`, `MIN`, `MAX`, `COUNTIF`, `SUMIF`, `IF`, `ROUND`, `TODAY`, y sus nombres en portugués), cero tokens. Un error que el motor no puede resolver se nombra en la celda (`#NOME?`, `#CICLO!`, `#DIV/0!`). Doble clic edita una celda y escribe el archivo. La letra de una columna abre su menú (insertar, eliminar, un formato: moneda, porcentaje, entero, fecha, texto); arrastrar la letra mueve la columna, su borde la redimensiona; un número de fila inserta o elimina filas; una pestaña se renombra con doble clic. Las fórmulas siguen a sus celdas cuando filas y columnas se mueven; una celda eliminada deja `#REF!`. La pestaña abierta se copia como csv con los valores.
+La cuadrícula propia de Hark: pestañas, una barra de fórmulas, los valores calculados aquí con un motor pequeño (`SUM`, `AVERAGE`, `MIN`, `MAX`, `COUNTIF`, `SUMIF`, `IF`, `ROUND`, `TODAY`, y sus nombres en portugués), cero tokens. Un error que el motor no puede resolver se nombra en la celda (`#NOME?`, `#CICLO!`, `#DIV/0!`). Se edita como una hoja de cálculo: un clic selecciona una celda, arrastrar o Shift estira el bloque, las flechas, Tab y Enter recorren la cuadrícula, escribir empieza la edición (F2 edita lo que hay, doble clic también) y Supr vacía el bloque; la barra nombra el bloque y suma sus números. Copiar, cortar y pegar intercambian texto con cualquier otra hoja. Dentro de esta, una fórmula copiada desplaza sus referencias (un `$` fija una parte, como en `$B$2`), un bloque cortado se lleva lo que apuntaba a él, y una celda pegada sobre un bloque lo rellena. El cuadrado en la esquina inferior del bloque rellena hacia abajo o hacia la derecha; el punto en la esquina superior arrastra el bloque a otro lugar. ⌘Z deshace tu última edición y ⇧⌘Z la rehace, y cada edición sigue siendo una versión de la página. Un comentario puede apuntar a un bloque además de a una celda. La letra de una columna abre su menú (insertar, eliminar, un formato: moneda, porcentaje, entero, fecha, texto); arrastrar la letra mueve la columna, su borde la redimensiona; un número de fila inserta o elimina filas; una pestaña se renombra con doble clic. Las fórmulas siguen a sus celdas cuando filas y columnas se mueven; una celda eliminada deja `#REF!`. La pestaña abierta se copia como csv con los valores.
 
 ## Una pizarra
 

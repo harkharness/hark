@@ -16,6 +16,11 @@ describe("a comment's mention and its anchor", () => {
     expect(anchorLabel({ kind: "slide", n: 2 })).toBe(t("cm_anchor_slide", { n: 3 }));
     expect(anchorLabel({ kind: "quote", text: "um   trecho\n citado" })).toBe(t("cm_anchor_quote", { q: "um trecho citado" }));
     expect(sameAnchor({ kind: "cell", tab: 0, row: 1, col: 1 }, { kind: "cell", tab: 0, row: 1, col: 1 })).toBe(true);
+    // A block is named by its corners, and is not the cell it starts at.
+    expect(anchorLabel({ kind: "cell", tab: 0, row: 1, col: 1, tab_name: "Mensal", rows: 2, cols: 3 })).toBe(t("cm_anchor_range", { c: "B3:D4", t: "Mensal" }));
+    expect(anchorLabel({ kind: "cell", tab: 0, row: 1, col: 1, tab_name: "Mensal", rows: 1, cols: 1 })).toBe(t("cm_anchor_cell", { c: "B3", t: "Mensal" }));
+    expect(sameAnchor({ kind: "cell", tab: 0, row: 1, col: 1, rows: 2, cols: 3 }, { kind: "cell", tab: 0, row: 1, col: 1 })).toBe(false);
+    expect(sameAnchor({ kind: "cell", tab: 0, row: 1, col: 1, rows: 1, cols: 1 }, { kind: "cell", tab: 0, row: 1, col: 1 })).toBe(true);
     expect(sameAnchor({ kind: "note", id: "n1" }, { kind: "note", id: "n2" })).toBe(false);
     expect(anchorLabel({ kind: "region", x: 120.4, y: 80, w: 300, h: 48, slide: 1, over: " Billing v2 " })).toBe(
       `${t("cm_anchor_region", { x: "120", y: "80", w: "300", h: "48" })}${t("cm_anchor_region_slide", { n: 2 })}${t("cm_anchor_over", { q: "Billing v2" })}`,

@@ -24,8 +24,13 @@ export function anchorLabel(a: CommentAnchor): string {
   switch (a.kind) {
     case "page":
       return t("cm_anchor_page");
-    case "cell":
-      return t("cm_anchor_cell", { c: `${letter(a.col)}${a.row + 2}`, t: a.tab_name ?? String(a.tab + 1) });
+    case "cell": {
+      const [rows, cols] = [Math.max(1, a.rows ?? 1), Math.max(1, a.cols ?? 1)];
+      const tab = a.tab_name ?? String(a.tab + 1);
+      const first = `${letter(a.col)}${a.row + 2}`;
+      if (rows * cols === 1) return t("cm_anchor_cell", { c: first, t: tab });
+      return t("cm_anchor_range", { c: `${first}:${letter(a.col + cols - 1)}${a.row + rows + 1}`, t: tab });
+    }
     case "note":
       return t("cm_anchor_note", { id: a.id });
     case "panel":
@@ -82,7 +87,7 @@ export function sameAnchor(a: CommentAnchor, b: CommentAnchor): boolean {
     case "page":
       return true;
     case "cell":
-      return b.kind === "cell" && a.tab === b.tab && a.row === b.row && a.col === b.col;
+      return b.kind === "cell" && a.tab === b.tab && a.row === b.row && a.col === b.col && (a.rows ?? 1) === (b.rows ?? 1) && (a.cols ?? 1) === (b.cols ?? 1);
     case "note":
       return b.kind === "note" && a.id === b.id;
     case "panel":

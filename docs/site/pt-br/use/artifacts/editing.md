@@ -5,7 +5,7 @@ sidebar:
   order: 2
 banner:
   content: "<b>O Hark está em desenvolvimento.</b> A maior parte dos testes até agora foi feita com o CLI do Claude Code no macOS. Usa outro agente ou sistema? <a href=\"/docs/pt-br/build/testing-other-agents-and-oss/\">Ajude a testar.</a>"
-source_hash: 10e8cc9f6553
+source_hash: 182ba61dd97d
 ---
 
 Toda página é da pessoa para editar, e cada edição sua é uma versão que a página aceita na hora: suas próprias edições nunca são algo a revisar.
@@ -16,7 +16,7 @@ Uma página guarda as versões que você viu: a primeira abertura toma a base, "
 
 ## Uma planilha
 
-A grade do próprio Hark: abas, uma barra de fórmulas, os valores calculados aqui com um motor pequeno (`SUM`, `AVERAGE`, `MIN`, `MAX`, `COUNTIF`, `SUMIF`, `IF`, `ROUND`, `TODAY`, e seus nomes em português), zero tokens. Um erro que o motor não resolve é nomeado na célula (`#NOME?`, `#CICLO!`, `#DIV/0!`). Duplo clique edita uma célula e escreve o arquivo. A letra de uma coluna abre seu menu (inserir, remover, um formato: dinheiro, porcentagem, inteiro, data, texto); arrastar a letra move a coluna, sua borda redimensiona; o número de uma linha insere ou remove linhas; uma aba renomeia com duplo clique. As fórmulas seguem suas células quando linhas e colunas se movem; uma célula removida deixa `#REF!`. A aba aberta copia como csv com valores.
+A grade do próprio Hark: abas, uma barra de fórmulas, os valores calculados aqui com um motor pequeno (`SUM`, `AVERAGE`, `MIN`, `MAX`, `COUNTIF`, `SUMIF`, `IF`, `ROUND`, `TODAY`, e seus nomes em português), zero tokens. Um erro que o motor não resolve é nomeado na célula (`#NOME?`, `#CICLO!`, `#DIV/0!`). Ela é editada como uma planilha: um clique seleciona uma célula, arrastar ou Shift estica o bloco, as setas, Tab e Enter andam pela grade, digitar começa a edição (F2 edita o que está lá, duplo clique também) e Delete esvazia o bloco; a barra nomeia o bloco e soma os números dele. Copiar, recortar e colar trocam texto com qualquer outra planilha. Dentro desta, uma fórmula copiada desloca as referências (um `$` prende uma parte, como em `$B$2`), um bloco recortado leva junto o que apontava para ele, e uma célula colada sobre um bloco preenche o bloco. O quadrado no canto de baixo do bloco preenche para baixo ou para a direita; o ponto no canto de cima arrasta o bloco para outro lugar. ⌘Z desfaz a sua última edição e ⇧⌘Z refaz, e cada edição continua sendo uma versão da página. Um comentário pode apontar para um bloco, além de uma célula. A letra de uma coluna abre seu menu (inserir, remover, um formato: dinheiro, porcentagem, inteiro, data, texto); arrastar a letra move a coluna, sua borda redimensiona; o número de uma linha insere ou remove linhas; uma aba renomeia com duplo clique. As fórmulas seguem suas células quando linhas e colunas se movem; uma célula removida deixa `#REF!`. A aba aberta copia como csv com valores.
 
 ## Um quadro branco
 
