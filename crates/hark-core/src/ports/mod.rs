@@ -395,3 +395,27 @@ pub struct PageVersion {
     pub at: String,
     pub bytes: u64,
 }
+
+/// The programs a motion page is filmed with: a browser that draws the
+/// pictures and an encoder that makes the film of them. Neither is
+/// Hark's; `adapters::film_tools` runs the ones the machine has.
+pub trait FilmTools: Sync {
+    /// Start the browser with these words and wait for its picture.
+    /// `stop`, once set, ends it.
+    fn shoot(&self, args: &[String], stop: &std::sync::atomic::AtomicBool) -> Result<(), String>;
+    /// A picture the browser wrote, as pixels: width, height and rgb,
+    /// three bytes each, row after row.
+    fn pixels(&self, png: &std::path::Path) -> Result<(u32, u32, Vec<u8>), String>;
+    /// Start the encoder with these words; it takes the frames next.
+    fn encoder(&self, args: &[String]) -> Result<Box<dyn FilmEncoder>, String>;
+}
+
+/// An encoder that is running: frames in, in order, then the end.
+pub trait FilmEncoder {
+    /// One more frame, as rgb rows.
+    fn frame(&mut self, rgb: &[u8]) -> Result<(), String>;
+    /// No more frames: wait for the film to be whole.
+    fn finish(self: Box<Self>) -> Result<(), String>;
+    /// Give up: end it, whatever it has written.
+    fn abandon(self: Box<Self>);
+}

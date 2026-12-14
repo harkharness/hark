@@ -18,6 +18,9 @@ toml_edit = "0.22"
 sha2 = "0.10"
 # The home dir by the OS's own rule: HOME on unix, USERPROFILE on Windows.
 dirs = "7"
+# Reads the pictures the browser takes of a motion being filmed (the
+# same crate and version tauri already builds with).
+png = "0.18"
 
 # Metal only where it is a win: Apple Silicon. On Intel Macs whisper.cpp's
 # Metal path runs on an iGPU/AMD card, where it is slower and less stable

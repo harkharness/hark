@@ -1522,6 +1522,7 @@ dependencies = [
  "cpal",
  "dirs",
  "hark-agent",
+ "png",
  "rusqlite",
  "serde",
  "serde_json",
