@@ -5,7 +5,7 @@ sidebar:
   order: 1
 banner:
   content: "<b>Hark está en desarrollo.</b> La mayor parte de las pruebas hasta ahora se hizo con el CLI de Claude Code en macOS. ¿Usas otro agente u otro sistema? <a href=\"/docs/es/build/testing-other-agents-and-oss/\">Ayúdanos a probarlo.</a>"
-source_hash: 2f88e9acb836
+source_hash: 282ba058b8e6
 ---
 
 **Artefactos** es la documentación de esta máquina: páginas que tú y los agentes escriben, guardadas como un árbol, como una wiki las guarda, un *espacio* por proyecto más uno personal. Una página es un archivo bajo `~/.hark/artifacts/<space>/`; el árbol es un `index.json` a su lado, y un archivo dejado allí a mano se adopta en la raíz en la próxima lectura. Navegar aquí no cuesta tokens.
@@ -44,7 +44,11 @@ Un motion es una página html de escenas: cada `<section data-scene="Nombre" dat
 
 Bajo el escenario: reproducir y pausar (Espacio), volver al inicio, repetir, el tiempo (`0:11 / 0:30`), "Escena 3 de 6" y una barra para arrastrar. Debajo, una tira con todas las escenas, el nombre y los segundos de cada una; un clic va al comienzo de esa escena, y una escena con un comentario abierto lleva un punto.
 
-**Descargar html** escribe un archivo en `~/.hark/exports` que se reproduce solo en cualquier navegador, en bucle, con un clic para detenerlo. No hay MP4, sonido ni editor de línea de tiempo: para cambiar una escena, coméntala o pídeselo al agente.
+**Descargar html** escribe un archivo en `~/.hark/exports` que se reproduce solo en cualquier navegador, en bucle, con un clic para detenerlo.
+
+**Descargar MP4** escribe una película de la página en la misma carpeta: 1280×720, 24 cuadros por segundo, sin sonido. Hark la hace con programas que tu máquina ya tiene y no trae ninguno de los dos: Chrome, Chromium o Edge dibuja los cuadros, sin ventana y sin red, y ffmpeg los une. Cuando falta uno, el botón dice cuál y cómo conseguirlo (`brew install ffmpeg` en macOS, el paquete de tu distribución en Linux). Mientras se hace la película, el botón muestra cuánto lleva, con **Cancelar** al lado; un motion de 30 segundos tarda cerca de un minuto, y una película llega hasta diez minutos.
+
+No hay sonido ni editor de línea de tiempo: para cambiar una escena, coméntala o pídeselo al agente.
 
 ## Cómo los agentes escriben páginas
 

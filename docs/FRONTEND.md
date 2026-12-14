@@ -107,7 +107,13 @@ src/
                       its own frame alone and reads the numbers as
                       numbers. lib/motion.ts is the pure half: the
                       scenes of a page, the timeline, the clock, and the
-                      exported file with its own small player
+                      exported file with its own small player. "Download
+                      MP4" only asks and listens: the film is made in
+                      the shell (domain::motion_film is what the browser
+                      and ffmpeg are told, app::motion_film the run,
+                      adapters::film_tools the programs), from the page
+                      on disk, and lib/motionFilm.ts says which program
+                      is missing and reads the `hark-film` progress
     DraftPreview.tsx  a page while the agent is still writing it (the
                       `page_draft` event, Claude Code only): the text so
                       far under a bar that says it is not the page yet.

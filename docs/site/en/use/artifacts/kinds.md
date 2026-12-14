@@ -43,7 +43,11 @@ A motion is one html page of scenes: each `<section data-scene="Name" data-durat
 
 Under the stage: play and pause (Space), back to the start, repeat, the time (`0:11 / 0:30`), "Scene 3 of 6" and a bar to drag. Under that, a strip with every scene, its name and its seconds; a click goes to the start of that scene, and a scene with an open comment has a dot.
 
-**Download html** writes one file to `~/.hark/exports` that plays by itself in any browser, in a loop, a click to hold. There is no MP4, no sound and no timeline editor: to change a scene, comment on it or ask the agent.
+**Download html** writes one file to `~/.hark/exports` that plays by itself in any browser, in a loop, a click to hold.
+
+**Download MP4** writes a film of the page to the same folder: 1280×720, 24 frames a second, no sound. Hark makes it with programs your machine already has and brings neither: Chrome, Chromium or Edge draws the frames, headless and offline, and ffmpeg puts them together. When one is missing the button says which and how to get it (`brew install ffmpeg` on macOS, your distribution's package on Linux). While the film is made the button shows how far it is, with **Cancel** beside it; a 30 second motion takes about a minute, and a film goes up to ten minutes.
+
+There is no sound and no timeline editor: to change a scene, comment on it or ask the agent.
 
 ## How agents write pages
 

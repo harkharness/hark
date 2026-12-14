@@ -472,6 +472,9 @@ const SETUP: SetupStatus = { onboarded: true, config_exists: true, whisper_ok: t
 const SAVINGS: SavingsOut = { avoided_gate_usd: 2.31, avoided_local_usd: 1.08, avoided_cache_usd: 11.4, total_usd: 14.79, methodology: ["gate: dispatches the evaluator refused, priced at a worker turn", "local: questions answered from the index, priced at a lean ask", "cache: cache-read tokens priced at the uncached input rate"] };
 const ECO: EcoOut = { status: { rtk: true, ponytail: false, caveman: false, tokensave: false }, envs: [["RTK_ENABLED", "1"]], fingerprint: "rtk" };
 
+/** The demo's film being made: set to stop it. */
+const demoFilm = { stop: false };
+
 // ---------- the event bus ----------
 
 type Handler = (e: { event: string; id: number; payload: unknown }) => void;
@@ -756,6 +759,28 @@ const C: Record<string, (a: Args) => unknown> = {
   artifact_remove: () => [],
   export_file: (a) => `/Users/ana/.hark/exports/${String(a?.name)}`,
   reveal_path: () => undefined,
+  // A film of a motion: both programs found (`&film=noffmpeg` in the address takes
+  // ffmpeg away), and a film that takes a few seconds and can be stopped.
+  motion_film_tools: () => ({ chrome: true, ffmpeg: !window.location.search.includes("film=noffmpeg"), os: "macos" }),
+  motion_film: (a) =>
+    new Promise<string>((resolve, reject) => {
+      demoFilm.stop = false;
+      let done = 0;
+      const id = window.setInterval(() => {
+        done += 60;
+        if (demoFilm.stop) {
+          window.clearInterval(id);
+          reject("cancelled");
+        } else if (done >= 1440) {
+          window.clearInterval(id);
+          demoEmit("hark-film", { id: String(a?.id ?? ""), done: 1440, of: 1440 });
+          resolve("/Users/ana/.hark/exports/webhooks-2-0-the-launch-in-30-seconds.mp4");
+        } else demoEmit("hark-film", { id: String(a?.id ?? ""), done, of: 1440 });
+      }, 250);
+    }),
+  motion_film_cancel: () => {
+    demoFilm.stop = true;
+  },
   term_open: (a) => {
     const id = String(a?.id);
     void (async () => {

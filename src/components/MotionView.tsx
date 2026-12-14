@@ -1,8 +1,19 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Download, Pause, Play, Repeat, SkipBack } from "lucide-react";
+import { Download, Film as FilmIcon, Pause, Play, Repeat, SkipBack, X } from "lucide-react";
 import { t } from "../lib/i18n";
 import { STAGE_H, STAGE_W, fitZoom, motionDocument } from "../lib/artifactView";
 import { clock, sceneAt, scenes as readScenes, secondsLabel, totalSeconds } from "../lib/motion";
+import { FILM_CANCELLED, filmNeeds, filmPercent, type FilmTools } from "../lib/motionFilm";
+
+/** The page as an MP4, made by the shell with the machine's own programs. */
+export type Film = {
+  /** Which of the two programs (a Chrome, ffmpeg) this machine has. */
+  tools: () => Promise<FilmTools>;
+  /** Make the film, hearing how far it is; resolves to the file it was saved as. */
+  make: (onProgress: (done: number, of: number) => void) => Promise<string>;
+  /** Stop the film being made. */
+  cancel: () => void;
+};
 
 /**
  * Hark's motion viewer: the 1280×720 stage scaled to the room, the
@@ -21,6 +32,7 @@ export default function MotionView({
   marked = [],
   onScene,
   onExport,
+  film,
 }: {
   title: string;
   html: string;
@@ -32,6 +44,8 @@ export default function MotionView({
   onScene?: (i: number, name: string) => void;
   /** "Download html": the page that plays by itself. Resolves to what to say after. */
   onExport?: () => Promise<string | void>;
+  /** "Download MP4": absent where the shell cannot make one. */
+  film?: Film;
 }) {
   const all = useMemo(() => readScenes(html), [html]);
   const total = useMemo(() => totalSeconds(all), [all]);
@@ -41,6 +55,31 @@ export default function MotionView({
   const [playing, setPlaying] = useState(false);
   const [loop, setLoop] = useState(false);
   const [said, setSaid] = useState<string | null>(null);
+  // The film: what the machine has, how far one is, and what was last said about it.
+  const [tools, setTools] = useState<FilmTools | null>(null);
+  const [filming, setFilming] = useState<number | null>(null);
+  const [note, setNote] = useState<string | null>(null);
+  useEffect(() => {
+    let live = true;
+    void film?.tools().then((found) => live && setTools(found)).catch(() => {});
+    return () => {
+      live = false;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [film != null]);
+  const needs = film && tools ? filmNeeds(tools) : null;
+  const makeFilm = () => {
+    if (!film || filming != null) return;
+    // A program is missing: say which, and how to get it, instead of starting.
+    if (needs) return setNote(needs);
+    setNote(null);
+    setFilming(0);
+    film
+      .make((done, of) => setFilming(filmPercent(done, of)))
+      .then((file) => setNote(t("motion_film_done", { file: file.split(/[\\/]/).pop() ?? file })))
+      .catch((err) => setNote(String(err) === FILM_CANCELLED ? t("motion_film_cancelled") : String(err)))
+      .finally(() => setFilming(null));
+  };
   // Where the video was, for a page the agent rewrites under the viewer.
   const kept = useRef({ time: 0, loop: false });
   kept.current = { time, loop };
@@ -171,7 +210,25 @@ export default function MotionView({
                 <Download size={11} /> {said ?? t("motion_export")}
               </button>
             )}
+            {film && (
+              <button className={`pill-btn ${needs ? "warn" : ""}`} title={needs ?? t("motion_film_hint")} onClick={makeFilm}>
+                <FilmIcon size={11} /> {filming != null ? t("motion_film_progress", { p: filming }) : t("motion_film")}
+              </button>
+            )}
+            {film && filming != null && (
+              <button className="pill-btn" onClick={() => film.cancel()}>
+                <X size={11} /> {t("motion_film_cancel")}
+              </button>
+            )}
           </div>
+          {note && (
+            <div className="motion-note" role="status">
+              <span>{note}</span>
+              <button className="frame-ctl" title={t("win_close")} aria-label={t("win_close")} onClick={() => setNote(null)}>
+                <X size={12} />
+              </button>
+            </div>
+          )}
           <div className="motion-strip">
             {all.map((s, i) => {
               const name = s.name || String(i + 1);

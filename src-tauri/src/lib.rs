@@ -2814,6 +2814,89 @@ fn export_file(name: String, content: String) -> Result<String, String> {
     Ok(file.to_string_lossy().to_string())
 }
 
+/// Which of the two programs a motion is filmed with this machine has:
+/// a Chrome (or Chromium, or Edge) to draw the frames, an ffmpeg to make
+/// the film. Hark brings neither; the window says which one is missing.
+#[tauri::command]
+fn motion_film_tools() -> serde_json::Value {
+    let found = hark_core::adapters::film_tools::locate();
+    serde_json::json!({ "chrome": found.chrome.is_some(), "ffmpeg": found.ffmpeg.is_some(), "os": std::env::consts::OS })
+}
+
+/// Set to end the film being made; one film at a time.
+static FILM_STOP: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+static FILM_BUSY: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+/// A motion page as an MP4 in `~/.hark/exports`, beside the other
+/// exports. The page is read from the disk here, never taken from the
+/// window, and what the browser opens is the guarded file of
+/// `domain::motion_film`, in a folder made for this film and removed
+/// after it. Progress goes to the window as `hark-film` events
+/// ({id, done, of}); "cancelled" is the answer to a film that was stopped.
+#[tauri::command]
+async fn motion_film(app: AppHandle, space: String, id: String) -> Result<String, String> {
+    use hark_core::app::motion_film::{film, FilmError};
+    use hark_core::domain::motion_film::{film_file, Refusal, MAX_FILM_SECONDS};
+    use std::sync::atomic::Ordering;
+    let store = artifact_store();
+    let tree = hark_core::app::artifacts::load(&store, &space, &now_iso()).map_err(|e| e.to_string())?;
+    let node = tree.get(&id).cloned().ok_or_else(|| format!("{id}: not found"))?;
+    if node.kind != hark_core::domain::artifacts::Kind::Motion {
+        return Err(ui("só um motion vira filme", "only a motion page becomes a film"));
+    }
+    let html = store.read_page(&space, &node.path).map_err(|e| e.to_string())?;
+    let found = hark_core::adapters::film_tools::locate();
+    let (Some(chrome), Some(ffmpeg)) = (found.chrome, found.ffmpeg) else {
+        return Err(ui("falta o Chrome ou o ffmpeg nesta máquina", "Chrome or ffmpeg is missing on this machine"));
+    };
+    let dir = Config::load().data_dir().join("exports");
+    std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
+    let dest = dir.join(film_file(&node.title));
+    if FILM_BUSY.swap(true, Ordering::SeqCst) {
+        return Err(ui("já tem um filme sendo feito", "a film is already being made"));
+    }
+    FILM_STOP.store(false, Ordering::SeqCst);
+    let nanos = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.subsec_nanos()).unwrap_or(0);
+    let work = std::env::temp_dir().join(format!("hark-film-{}-{nanos}", std::process::id()));
+    let out = dest.clone();
+    let made = tauri::async_runtime::spawn_blocking(move || {
+        // A folder of this film alone: making it fails if it is already there.
+        let mut make = std::fs::DirBuilder::new();
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::DirBuilderExt;
+            make.mode(0o700);
+        }
+        make.create(&work).map_err(|e| FilmError::Failed(e.to_string()))?;
+        let tools = hark_core::adapters::film_tools::Tools { chrome, ffmpeg };
+        // A few browsers at once: each is several processes of its own.
+        let workers = std::thread::available_parallelism().map(|n| n.get() / 3).unwrap_or(1).clamp(1, 3);
+        let result = film(&tools, &html, &work, &out, workers, &FILM_STOP, &|done, of| {
+            let _ = app.emit("hark-film", serde_json::json!({ "id": id, "done": done, "of": of }));
+        });
+        let _ = std::fs::remove_dir_all(&work);
+        result
+    })
+    .await;
+    FILM_BUSY.store(false, Ordering::SeqCst);
+    match made.map_err(|e| e.to_string())? {
+        Ok(_) => Ok(dest.to_string_lossy().to_string()),
+        Err(FilmError::Cancelled) => Err("cancelled".into()),
+        Err(FilmError::Refused(Refusal::NoScenes)) => Err(ui("esta página não tem cenas para filmar", "this page has no scenes to film")),
+        Err(FilmError::Refused(Refusal::TooLong(seconds))) => Err(ui(
+            &format!("o vídeo tem {seconds} s e um filme vai até {MAX_FILM_SECONDS} s"),
+            &format!("the video is {seconds} s long and a film goes up to {MAX_FILM_SECONDS} s"),
+        )),
+        Err(FilmError::Failed(e)) => Err(e),
+    }
+}
+
+/// Stop the film being made, if one is.
+#[tauri::command]
+fn motion_film_cancel() {
+    FILM_STOP.store(true, std::sync::atomic::Ordering::SeqCst);
+}
+
 /// The file manager with the file selected. Only inside ~/.hark —
 /// the artifacts and the exports — never an arbitrary path.
 #[tauri::command]
@@ -7335,6 +7418,9 @@ pub fn run() {
             artifact_cites,
             artifact_from_brief,
             export_file,
+            motion_film_tools,
+            motion_film,
+            motion_film_cancel,
             reveal_path,
             artifact_write,
             artifact_create,

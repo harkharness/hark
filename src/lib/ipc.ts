@@ -704,6 +704,11 @@ export const artifactFromBrief = (session: string, title: string, space: string,
   invoke<import("../types").ArtifactNode>("artifact_from_brief", { session, title, space, task: task ?? null });
 /** Writes `~/.hark/exports/<slug>.<ext>` and returns its absolute path. */
 export const exportFile = (name: string, content: string) => invoke<string>("export_file", { name, content });
+/** Which of the programs a motion is filmed with (a Chrome, ffmpeg) this machine has. */
+export const motionFilmTools = () => invoke<import("./motionFilm").FilmTools>("motion_film_tools");
+/** A motion page as an MP4 in the exports folder: resolves to the file. How far it is comes as `hark-film` events. */
+export const motionFilm = (space: string, id: string) => invoke<string>("motion_film", { space, id });
+export const motionFilmCancel = () => invoke("motion_film_cancel");
 /** The Finder with the file selected (inside ~/.hark only). */
 export const revealPath = (path: string) => invoke("reveal_path", { path });
 export const artifactWrite = (space: string, id: string, text: string) =>

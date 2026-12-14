@@ -123,6 +123,21 @@ Also by design:
   scene's name in a comment's request is one line inside quotes it
   cannot close. The exported file is the page plus a small player and
   is written through the same guarded export as any other page.
+- A motion filmed as an MP4 is drawn by the machine's own Chrome,
+  Chromium or Edge, outside the app's frame, so what that browser opens
+  is never the page as the agent wrote it. It is a copy made by
+  `domain::motion_film`: the page's scripts and its `http-equiv` metas
+  (a refresh would send the browser elsewhere) are taken out, and a
+  policy put before anything the page says lets one script run, Hark's
+  frame script by its hash, and lets nothing be fetched: no network, no
+  file, only the styles and `data:` pictures the page carries. The
+  browser runs headless with a profile made for that film and removed
+  with it, no extensions, every host resolving to nowhere and a proxy
+  that is not there. The page is read from the disk by the shell, never
+  taken from the window; the film is written to `~/.hark/exports` under
+  a name made from the title, and only once it is whole. Hark neither
+  ships nor downloads the browser or ffmpeg, and starts each with a
+  list of words, never through a shell.
 - A recipe's script is a prompt, added to your message where it meets
   the agent. Hark's own are in the source; yours are the files you put
   in `~/.hark/recipes/`. Hark never writes that folder and never loads a

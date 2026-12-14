@@ -3276,6 +3276,9 @@ button.scope-chip.pick > svg:last-child { color: var(--dim); }
 .motion-time { color: var(--text); font-size: 11.5px; white-space: nowrap; }
 .motion-where { font-size: 11.5px; white-space: nowrap; }
 .motion-seek { flex: 1; min-width: 80px; height: 14px; accent-color: var(--accent); cursor: pointer; }
+/* What was last said about the page's film: saved, cancelled, or the program that is missing. */
+.motion-note { display: flex; align-items: center; gap: 8px; padding: 5px 10px; font-size: var(--fs-meta); color: var(--text); background: color-mix(in srgb, var(--accent) 8%, transparent); border-top: 1px solid var(--border); }
+.motion-note span { flex: 1; min-width: 0; user-select: text; }
 .motion-strip { display: flex; gap: 6px; padding: 8px 10px; overflow-x: auto; border-top: 1px solid var(--border); }
 .motion-scene { position: relative; flex: 0 0 auto; display: inline-flex; align-items: baseline; gap: 8px; max-width: 240px; padding: 7px 10px 9px; border: 1px solid var(--border); border-radius: 8px; background: var(--panel); color: var(--text); font-size: 12px; cursor: pointer; overflow: hidden; }
 .motion-scene:hover { border-color: var(--border-strong); color: var(--text-strong); }

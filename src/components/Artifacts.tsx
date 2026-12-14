@@ -3,6 +3,8 @@ import { BarChart3, ChevronDown, ChevronLeft, ChevronRight, Code2, Copy, Downloa
 import * as ipc from "../lib/ipc";
 import { STAGE_H, STAGE_W, applyTextEdit, canvasDocument, canvasSize, deckDocument, editableDocument, fitZoom, hasOwnScript, motionDocument, pickCanvasDocument, pickDeckDocument, pickDocument, slideCount } from "../lib/artifactView";
 import { playableDocument, scenes as motionScenes } from "../lib/motion";
+import { filmProgress } from "../lib/motionFilm";
+import { listen } from "../lib/events";
 import MotionView from "./MotionView";
 import { t } from "../lib/i18n";
 import DraftPreview, { useHeldDraft } from "./DraftPreview";
@@ -1117,6 +1119,24 @@ function Page({
     await ipc.revealPath(abs).catch(() => {});
     return t("share_exported");
   };
+  // A motion as an MP4: the shell films the page it reads from the disk, and says how far it is.
+  const film = {
+    tools: () => ipc.motionFilmTools(),
+    make: async (onProgress: (done: number, of: number) => void) => {
+      const un = await listen<unknown>("hark-film", (e) => {
+        const p = filmProgress(e.payload, node.id);
+        if (p) onProgress(p.done, p.of);
+      });
+      try {
+        const abs = await ipc.motionFilm(space, node.id);
+        await ipc.revealPath(abs).catch(() => {});
+        return abs;
+      } finally {
+        un();
+      }
+    },
+    cancel: () => void ipc.motionFilmCancel(),
+  };
   const shareRows: ShareRow[] = [
     {
       icon: <Copy size={13} />,
@@ -1213,7 +1233,7 @@ function Page({
         ) : html && !source && node.kind === "slides" ? (
           <DeckViewer title={node.title} html={page.text} scripts={scripts} guard={guard} onStripPager={() => ipc.artifactStripPager(space, node.id).then(onSaved)} onEdit={(text) => ipc.artifactWrite(space, node.id, text).then(onSaved)} frameRef={frameRef} overlay={<>{markLayer(STAGE_W, STAGE_H)}{pieceLayer}</>} onSlide={setSlide} />
         ) : motion && !source ? (
-          <MotionView key={node.id} title={node.title} html={withTodoStyle(page.text)} nonce={nonce} marked={sceneMarks} onScene={(i, name) => setScene({ i, name })} onExport={exportHtml} />
+          <MotionView key={node.id} title={node.title} html={withTodoStyle(page.text)} nonce={nonce} marked={sceneMarks} onScene={(i, name) => setScene({ i, name })} onExport={exportHtml} film={film} />
         ) : html && !source && node.kind === "design" ? (
           <CanvasView
             title={node.title}

@@ -289,8 +289,16 @@ people is a JSON merge conflict like any other.
   scene goes to its start. The page's own scripts never run in a motion,
   so a scene moves with css only. "Download html" (and "html" in the
   share menu) writes one file to `~/.hark/exports` that plays by itself
-  in any browser, in a loop, a click to hold. There is no MP4, no sound
-  and no timeline editor: a change to a scene is a request to the agent.
+  in any browser, in a loop, a click to hold. "Download MP4" writes a
+  film of the page beside it (1280×720, 24 frames a second, no sound),
+  made with programs the machine already has: its Chrome, Chromium or
+  Edge draws the frames, headless and offline, and its ffmpeg puts them
+  together. Hark brings neither and downloads neither: when one is
+  missing the button says which, and how to get it (`brew install
+  ffmpeg`, or the distribution's package). The button shows how far the
+  film is and a Cancel beside it; a 30 second motion takes about a
+  minute. A film goes up to ten minutes. There is no sound and no
+  timeline editor: a change to a scene is a request to the agent.
 - **The palette** floats under a deck, a design or an html document:
   select, the hand (designs only), the piece, pen, rectangle, text, the
   comments, and **Talk**. The piece points at an element of the page

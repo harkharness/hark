@@ -122,4 +122,74 @@ describe("the motion viewer", () => {
     expect(getByText(t("motion_no_scenes"))).toBeTruthy();
     expect(container.querySelector(".motion-strip")).toBeNull();
   });
+
+  /** A machine's answers, and a film that ends when the test says so. */
+  function filmOf(tools: { chrome: boolean; ffmpeg: boolean; os: string }) {
+    let progress: (done: number, of: number) => void = () => {};
+    let settle: { resolve: (file: string) => void; reject: (why: unknown) => void } = { resolve: () => {}, reject: () => {} };
+    const film = {
+      tools: vi.fn(async () => tools),
+      make: vi.fn((onProgress: (done: number, of: number) => void) => {
+        progress = onProgress;
+        return new Promise<string>((resolve, reject) => (settle = { resolve, reject }));
+      }),
+      cancel: vi.fn(),
+    };
+    return { film, progress: (done: number, of: number) => act(() => progress(done, of)), end: () => settle };
+  }
+
+  it("has no film to offer when the shell gave it none", () => {
+    const { queryByText } = mount();
+    expect(queryByText(t("motion_film"))).toBeNull();
+  });
+
+  it("films the page, says how far it is, and where the film was saved", async () => {
+    const { film, progress, end } = filmOf({ chrome: true, ffmpeg: true, os: "macos" });
+    const { findByText, getByText, queryByText } = mount({ film });
+    const button = await findByText(t("motion_film"));
+    await act(async () => void fireEvent.click(button));
+    expect(film.make).toHaveBeenCalledTimes(1);
+    expect(getByText(t("motion_film_progress", { p: 0 }))).toBeTruthy();
+    progress(48, 96);
+    expect(getByText(t("motion_film_progress", { p: 50 }))).toBeTruthy();
+    // A second film is not started over the first.
+    fireEvent.click(getByText(t("motion_film_progress", { p: 50 })));
+    expect(film.make).toHaveBeenCalledTimes(1);
+    await act(async () => end().resolve("/Users/ana/.hark/exports/launch.mp4"));
+    expect(getByText(t("motion_film_done", { file: "launch.mp4" }))).toBeTruthy();
+    expect(queryByText(t("motion_film_cancel"))).toBeNull();
+    expect(getByText(t("motion_film"))).toBeTruthy();
+  });
+
+  it("says which program is missing instead of starting a film that cannot be made", async () => {
+    const { film } = filmOf({ chrome: true, ffmpeg: false, os: "macos" });
+    const { findByText, getByText, container } = mount({ film });
+    const button = await findByText(t("motion_film"));
+    await act(async () => void film.tools.mock.results[0].value);
+    expect(button.closest("button")!.className).toContain("warn");
+    fireEvent.click(button);
+    expect(film.make).not.toHaveBeenCalled();
+    const said = t("motion_film_needs_ffmpeg", { how: t("motion_film_how_mac") });
+    expect(getByText(said)).toBeTruthy();
+    expect(container.querySelector(".motion-note")!.textContent).toContain("brew install ffmpeg");
+  });
+
+  it("stops a film on Cancel, and says it was cancelled", async () => {
+    const { film, end } = filmOf({ chrome: true, ffmpeg: true, os: "linux" });
+    const { findByText, getByText } = mount({ film });
+    await act(async () => void fireEvent.click(await findByText(t("motion_film"))));
+    fireEvent.click(getByText(t("motion_film_cancel")));
+    expect(film.cancel).toHaveBeenCalledTimes(1);
+    await act(async () => end().reject("cancelled"));
+    expect(getByText(t("motion_film_cancelled"))).toBeTruthy();
+    expect(getByText(t("motion_film"))).toBeTruthy();
+  });
+
+  it("says what went wrong when a film fails", async () => {
+    const { film, end } = filmOf({ chrome: true, ffmpeg: true, os: "linux" });
+    const { findByText, getByText } = mount({ film });
+    await act(async () => void fireEvent.click(await findByText(t("motion_film"))));
+    await act(async () => end().reject("ffmpeg: Unknown encoder 'libx264'"));
+    expect(getByText("ffmpeg: Unknown encoder 'libx264'")).toBeTruthy();
+  });
 });

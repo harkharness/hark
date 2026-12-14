@@ -5,7 +5,7 @@ sidebar:
   order: 1
 banner:
   content: "<b>O Hark está em desenvolvimento.</b> A maior parte dos testes até agora foi feita com o CLI do Claude Code no macOS. Usa outro agente ou sistema? <a href=\"/docs/pt-br/build/testing-other-agents-and-oss/\">Ajude a testar.</a>"
-source_hash: 2f88e9acb836
+source_hash: 282ba058b8e6
 ---
 
 **Artefatos** é a documentação desta máquina: páginas que você e os agentes escrevem, guardadas em uma árvore como uma wiki guarda as suas, um *espaço* por projeto mais um pessoal. Uma página é um arquivo em `~/.hark/artifacts/<space>/`; a árvore é um `index.json` ao lado, e um arquivo largado ali à mão é adotado na raiz na próxima leitura. Nada aqui custa tokens para navegar.
@@ -44,7 +44,11 @@ Um motion é uma página html de cenas: cada `<section data-scene="Nome" data-du
 
 Embaixo do palco: tocar e pausar (Espaço), voltar ao início, repetir, o tempo (`0:11 / 0:30`), "Cena 3 de 6" e uma barra para arrastar. Embaixo disso, uma faixa com todas as cenas, o nome e os segundos de cada uma; um clique vai ao começo daquela cena, e uma cena com comentário aberto tem um ponto.
 
-**Baixar html** grava um arquivo em `~/.hark/exports` que toca sozinho em qualquer navegador, em laço, com um clique para segurar. Não há MP4, som nem editor de linha do tempo: para mudar uma cena, comente nela ou peça ao agente.
+**Baixar html** grava um arquivo em `~/.hark/exports` que toca sozinho em qualquer navegador, em laço, com um clique para segurar.
+
+**Baixar MP4** grava um filme da página na mesma pasta: 1280×720, 24 quadros por segundo, sem som. O Hark faz o filme com programas que a sua máquina já tem e não traz nenhum dos dois: o Chrome, o Chromium ou o Edge desenha os quadros, sem janela e sem rede, e o ffmpeg junta tudo. Quando falta um deles, o botão diz qual e como conseguir (`brew install ffmpeg` no macOS, o pacote da sua distribuição no Linux). Enquanto o filme é feito, o botão mostra em que ponto está, com **Cancelar** ao lado; um motion de 30 segundos leva cerca de um minuto, e um filme vai até dez minutos.
+
+Não há som nem editor de linha do tempo: para mudar uma cena, comente nela ou peça ao agente.
 
 ## Como os agentes escrevem páginas
 
